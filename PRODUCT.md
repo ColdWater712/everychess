@@ -30,12 +30,13 @@ Engine analysis that comes with explanations grounded in the engine's own lines,
 
 - Players paste PGN or FEN, or pull recent games from their Lichess or Chess.com account by username (public APIs, no login).
 - Used on laptop and phone, typically right after a game.
-- Stage 1 has no accounts and no server; everything is computed in the visitor's browser.
+- Analysis works in the browser without an account; an account adds saved games and server analysis.
 
 ## Capabilities and Constraints
 
 - Stage 1: board with legal-move validation, PGN/FEN import and export, move list navigation, live Stockfish evaluation with several principal variations, whole-game analysis with an evaluation graph and move classification, game import from Lichess and Chess.com usernames, Beginner/Advanced/Master level, Indonesian and English UI.
-- Later: accounts, server analysis, AI explanations, professional game database, play against the engine, training from blunders.
+- Stage 2: email accounts, saved games, server-side Stockfish analysis stored per game, daily analysis quota, account deletion.
+- Later: AI explanations, professional game database, play against the engine, training from blunders.
 - Stockfish is GPL v3; this repository is public and GPL v3 licensed.
 - Move-classification thresholds are initial values to be calibrated.
 

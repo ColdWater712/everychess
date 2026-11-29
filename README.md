@@ -13,21 +13,55 @@ Analisis partai catur dengan Stockfish, langsung di browser. Tahap 1 dari rencan
 - Ekspor PGN (salin atau unduh) dan salin FEN.
 - Antarmuka Bahasa Indonesia dan Inggris.
 
-Penjelasan alasan tiap langkah oleh AI direncanakan untuk tahap 3.
+## Fitur tahap 2
+
+- Akun dengan email dan kata sandi (Argon2), sesi lewat cookie HttpOnly.
+- Level dan bahasa tersimpan di akun dan ikut ke perangkat lain.
+- Simpan partai, daftar "Partai saya", buka lagi, hapus partai, dan hapus akun beserta semua datanya.
+- Analisis di server dengan Stockfish asli (kedalaman 16/18/22 sesuai level). Hasilnya tersimpan dan muncul lagi saat partai dibuka.
+- Kuota analisis server per hari dan batas jumlah partai per akun.
+
+Penjelasan alasan tiap langkah oleh AI direncanakan untuk tahap 3. Tabel `move_evals` sudah punya kolom `facts` untuk fakta yang akan diekstrak di tahap itu.
+
+## Arsitektur
+
+```
+Browser ── Next.js (Vercel) ── /api/* diproksi ──> FastAPI ──> PostgreSQL <── worker (Stockfish)
+```
+
+- Browser hanya bicara ke origin Next.js. `next.config.ts` meneruskan `/api/*` ke `BACKEND_URL`, jadi cookie sesi tetap first-party dan tidak butuh CORS.
+- Antrean analisis memakai tabel `analyses` di PostgreSQL (`FOR UPDATE SKIP LOCKED`), bukan Redis seperti di DPPL. Satu layanan lebih sedikit untuk di-hosting; Redis bisa ditambah nanti bila antrean ramai.
+- Kemajuan analisis diambil dengan polling tiap 1,5 detik, bukan WebSocket, agar lewat proksi Next.js tanpa pengaturan khusus.
+- Penulisan (POST, PATCH, DELETE) wajib JSON atau header `x-requested-with`, sebagai perlindungan CSRF untuk cookie sesi.
 
 ## Menjalankan
 
-Butuh Node.js 20 atau lebih baru.
+Butuh Node.js 20+, Docker, dan Python 3.12 (hanya untuk tes backend).
 
 ```bash
-npm install      # juga menyalin Stockfish ke public/stockfish
-npm run dev      # http://localhost:3000
-npm run build    # build produksi
+docker compose up -d --build   # PostgreSQL, API di :8000, dan worker
+npm install                    # juga menyalin Stockfish ke public/stockfish
+npm run dev                    # http://localhost:3000, /api diproksi ke :8000
 ```
 
-## Deploy ke Vercel
+Tanpa backend, analisis di browser tetap jalan; fitur akun menampilkan pesan bahwa server tidak tersedia.
 
-Impor repositori ini di Vercel tanpa pengaturan tambahan. `npm install` menjalankan `postinstall` yang menyalin file Stockfish ke `public/stockfish`. Versi single-thread tidak membutuhkan header cross-origin isolation.
+Tes backend (memakai database `everychess_test` di container PostgreSQL):
+
+```bash
+cd backend
+py -3.12 -m venv .venv
+.venv/Scripts/pip install -r requirements.txt pytest pytest-asyncio httpx
+.venv/Scripts/python -m pytest
+```
+
+Migrasi database: `alembic upgrade head` (dijalankan otomatis saat container API mulai). Skema baru: `alembic revision --autogenerate -m "..."`.
+
+## Deploy
+
+- **Frontend (Vercel):** impor repositori, set `BACKEND_URL` ke alamat backend. `postinstall` menyalin Stockfish ke `public/stockfish`.
+- **Backend:** image dari `backend/Dockerfile` di host yang mendukung container (Railway, Render, Fly.io, atau VPS). Jalankan dua proses dari image yang sama: API (perintah bawaan) dan worker (`python -m app.worker`). Set `EC_DATABASE_URL` dan `EC_COOKIE_SECURE=true`. Lihat `backend/.env.example`.
+- **Database:** PostgreSQL terkelola (misalnya Neon atau Supabase).
 
 ## Struktur
 
@@ -40,6 +74,12 @@ Impor repositori ini di Vercel tanpa pengaturan tambahan. `npm install` menjalan
 | `src/lib/review.ts` | Peluang menang, klasifikasi, dan akurasi |
 | `src/lib/accounts.ts` | Impor dari Lichess dan Chess.com |
 | `src/lib/i18n.ts` | Teks Bahasa Indonesia dan Inggris |
+| `src/lib/api.ts` | Klien API backend |
+| `src/components/AccountDialog.tsx` | Masuk, daftar, partai saya |
+| `backend/app/routers/` | Endpoint auth dan partai |
+| `backend/app/worker.py` | Worker analisis Stockfish |
+| `backend/app/review.py` | Klasifikasi langkah, sama dengan `src/lib/review.ts` |
+| `backend/alembic/` | Migrasi database |
 
 Ambang klasifikasi langkah masih nilai awal dan perlu dikalibrasi.
 

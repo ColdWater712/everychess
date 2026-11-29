@@ -48,3 +48,11 @@ next-env.d.ts
 .impeccable/mocks/
 .impeccable/questions/
 .impeccable/config.local.json
+
+# python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+!.env.example
+!backend/.env.example

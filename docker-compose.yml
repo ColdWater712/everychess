@@ -1,0 +1,42 @@
+# Local development: PostgreSQL, the API and one analysis worker.
+#   docker compose up -d --build
+# The Next.js app (npm run dev) proxies /api to http://localhost:8000.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: everychess
+      POSTGRES_PASSWORD: everychess
+      POSTGRES_DB: everychess
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U everychess"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      EC_DATABASE_URL: postgresql+asyncpg://everychess:everychess@db:5432/everychess
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      EC_DATABASE_URL: postgresql+asyncpg://everychess:everychess@db:5432/everychess
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:

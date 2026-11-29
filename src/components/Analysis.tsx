@@ -1,18 +1,20 @@
 "use client";
 
 import { Chess } from "chess.js";
-import { ArrowUpDown, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, SquarePlus, Trash2, Upload } from "lucide-react";
+import { ArrowUpDown, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, Save, SquarePlus, Trash2, Upload, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { EnginePanel } from "./EnginePanel";
+import { AccountDialog, type AccountMode } from "./AccountDialog";
 import { ImportDialog } from "./ImportDialog";
 import { MoveList } from "./MoveList";
 import { Review } from "./Review";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import { DICTS, type Lang } from "@/lib/i18n";
+import { ApiError, api, type ServerAnalysis, type User } from "@/lib/api";
 import type { Level } from "@/lib/accounts";
-import { GLYPH, formatScore, reviewMove, type MoveReview, type PositionEval } from "@/lib/review";
+import { GLYPH, formatScore, reviewMove, type Classification, type MoveReview, type PositionEval } from "@/lib/review";
 import {
   addMove,
   deleteFrom,
@@ -31,6 +33,56 @@ import {
 const LIVE_DEPTH: Record<Level, number> = { beginner: 16, advanced: 20, master: 24 };
 const LIVE_PV: Record<Level, number> = { beginner: 1, advanced: 3, master: 5 };
 const REVIEW_DEPTH: Record<Level, number> = { beginner: 12, advanced: 13, master: 15 };
+const SERVER_DEPTH: Record<Level, number> = { beginner: 16, advanced: 18, master: 22 };
+
+type ReviewState = {
+  status: "idle" | "running" | "done";
+  progress: { done: number; total: number };
+  evals: Record<string, PositionEval>;
+  reviews: Record<string, MoveReview>;
+  key: string;
+  source: "browser" | "server";
+  engine?: string;
+  depth?: number;
+};
+
+const EMPTY_REVIEW: ReviewState = { status: "idle", progress: { done: 0, total: 0 }, evals: {}, reviews: {}, key: "", source: "browser" };
+
+const keyOf = (t: GameTree) => mainline(t).map((n) => n.uci ?? n.fen).join(" ");
+
+/** Maps a server analysis onto the main line of a tree, or null when the moves differ. */
+function fromServer(t: GameTree, a: ServerAnalysis): ReviewState | null {
+  const ml = mainline(t);
+  if (a.evals.length !== ml.length || a.evals.some((e, i) => (ml[i].uci ?? null) !== e.move_uci)) return null;
+  const evals: Record<string, PositionEval> = {};
+  const reviews: Record<string, MoveReview> = {};
+  a.evals.forEach((e, i) => {
+    const n = ml[i];
+    evals[n.id] = { score: { type: e.score_type, value: e.score_value }, best: e.best_uci, pv: e.pv, depth: e.depth };
+    if (i > 0 && e.classification) {
+      const prev = a.evals[i - 1];
+      reviews[n.id] = {
+        classification: e.classification as Classification,
+        loss: e.loss ?? 0,
+        accuracy: e.accuracy ?? 0,
+        before: { type: prev.score_type, value: prev.score_value },
+        after: { type: e.score_type, value: e.score_value },
+        bestUci: prev.best_uci,
+        bestPv: prev.pv,
+      };
+    }
+  });
+  return {
+    status: "done",
+    progress: { done: ml.length - 1, total: ml.length - 1 },
+    evals,
+    reviews,
+    key: keyOf(t),
+    source: "server",
+    engine: a.engine_version ?? "Stockfish",
+    depth: a.depth,
+  };
+}
 
 type Settings = { lang: Lang; level: Level; engineOn: boolean };
 
@@ -49,14 +101,14 @@ export function Analysis() {
   const [importOpen, setImportOpen] = useState(false);
   const [live, setLive] = useState<{ fen: string; update: EngineUpdate } | null>(null);
   const [engineStatus, setEngineStatus] = useState<"idle" | "loading" | "running" | "failed">("idle");
-  const [review, setReview] = useState<{
-    status: "idle" | "running" | "done";
-    progress: { done: number; total: number };
-    evals: Record<string, PositionEval>;
-    reviews: Record<string, MoveReview>;
-    key: string;
-  }>({ status: "idle", progress: { done: 0, total: 0 }, evals: {}, reviews: {}, key: "" });
-  const [toast, setToast] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewState>(EMPTY_REVIEW);
+  const [toast, setToast] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [account, setAccount] = useState<{ open: boolean; mode: AccountMode }>({ open: false, mode: "signin" });
+  const [saved, setSaved] = useState<{ id: string; pgn: string } | null>(null);
+  const [gamesVersion, setGamesVersion] = useState(0);
+  const [server, setServer] = useState<{ status: "idle" | "queued" | "running"; done: number; total: number }>({ status: "idle", done: 0, total: 0 });
+  const serverToken = useRef(0);
   const [loaded, setLoaded] = useState(false);
 
   const t = DICTS[settings.lang];
@@ -83,6 +135,8 @@ export function Analysis() {
         setTree(restored);
         const ml = mainline(restored);
         setCurrentId(ml[ml.length - 1].id);
+        const savedRef = JSON.parse(localStorage.getItem("ec:saved") ?? "null");
+        if (savedRef?.pgn === pgn) setSaved(savedRef);
       }
     } catch {}
     setLoaded(true);
@@ -100,6 +154,39 @@ export function Analysis() {
     if (tree.nodes[tree.rootId].children.length || tree.headers.FEN) localStorage.setItem("ec:pgn", toPgn(tree));
     else localStorage.removeItem("ec:pgn");
   }, [tree, loaded]);
+
+  // Who is signed in; the account's level and language win over this browser's
+  useEffect(() => {
+    let live = true;
+    api
+      .me()
+      .then((u) => {
+        if (!live) return;
+        setUser(u);
+        setSettings((s) => ({ ...s, level: u.level, lang: u.lang }));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user || (user.level === settings.level && user.lang === settings.lang)) return;
+    const id = setTimeout(() => {
+      api
+        .updateMe({ level: settings.level, lang: settings.lang })
+        .then(setUser)
+        .catch(() => {});
+    }, 600);
+    return () => clearTimeout(id);
+  }, [settings.level, settings.lang, user]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (saved) localStorage.setItem("ec:saved", JSON.stringify(saved));
+    else localStorage.removeItem("ec:saved");
+  }, [saved, loaded]);
 
   useEffect(() => {
     return () => {
@@ -180,10 +267,13 @@ export function Analysis() {
     play({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   }
 
-  function loadTree(next: GameTree) {
+  function loadTree(next: GameTree, savedRef: { id: string } | null = null) {
     cancelReview();
+    serverToken.current++;
+    setServer({ status: "idle", done: 0, total: 0 });
     setTree(next);
-    setReview({ status: "idle", progress: { done: 0, total: 0 }, evals: {}, reviews: {}, key: "" });
+    setSaved(savedRef ? { id: savedRef.id, pgn: toPgn(next) } : null);
+    setReview(EMPTY_REVIEW);
     const ml = mainline(next);
     setCurrentId(ml[0].id);
     const nameMatch = (s?: string) => (s ?? "").toLowerCase();
@@ -209,7 +299,7 @@ export function Analysis() {
     const evals: Record<string, PositionEval> = {};
     const reviews: Record<string, MoveReview> = {};
     const key = lineKey;
-    setReview({ status: "running", progress: { done: 0, total: nodes.length - 1 }, evals, reviews, key });
+    setReview({ status: "running", progress: { done: 0, total: nodes.length - 1 }, evals, reviews, key, source: "browser" });
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       let ev = terminalEval(n.fen);
@@ -231,9 +321,110 @@ export function Analysis() {
         const whiteMoved = nodes[i - 1].fen.split(" ")[1] === "w";
         reviews[n.id] = reviewMove(evals[nodes[i - 1].id], ev, n.uci, whiteMoved);
       }
-      setReview({ status: "running", progress: { done: i, total: nodes.length - 1 }, evals: { ...evals }, reviews: { ...reviews }, key });
+      setReview({ status: "running", progress: { done: i, total: nodes.length - 1 }, evals: { ...evals }, reviews: { ...reviews }, key, source: "browser" });
     }
-    if (token === reviewToken.current) setReview({ status: "done", progress: { done: nodes.length - 1, total: nodes.length - 1 }, evals, reviews, key });
+    if (token === reviewToken.current)
+      setReview({ status: "done", progress: { done: nodes.length - 1, total: nodes.length - 1 }, evals, reviews, key, source: "browser" });
+  }
+
+  // Account, saved games and server analysis
+  const say = (text: string, tone: "ok" | "error" = "ok") => setToast({ text, tone });
+  const apiError = (e: unknown) => t.account.errors[e instanceof ApiError ? e.code : "error"] ?? t.account.errors.error;
+  const currentPgn = toPgn(tree);
+  const dirty = !saved || saved.pgn !== currentPgn;
+  const hasMoves = line.length > 1;
+
+  function openAccount(mode: AccountMode) {
+    setAccount({ open: true, mode });
+  }
+
+  async function saveGame(): Promise<string | null> {
+    if (!user) {
+      openAccount("signin");
+      return null;
+    }
+    const site = tree.headers.Site ?? "";
+    const source = site.includes("lichess") ? "lichess" : site.includes("chess.com") ? "chesscom" : "manual";
+    try {
+      const pgn = currentPgn;
+      const g = saved ? await api.updateGame(saved.id, { pgn }) : await api.saveGame({ pgn, source });
+      setSaved({ id: g.id, pgn });
+      setGamesVersion((v) => v + 1);
+      say(t.account.saved);
+      return g.id;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setSaved(null);
+      say(apiError(e), "error");
+      return null;
+    }
+  }
+
+  async function pollServer(analysisId: string, forTree: GameTree, token: number) {
+    for (;;) {
+      if (token !== serverToken.current) return;
+      let a: ServerAnalysis;
+      try {
+        a = await api.analysis(analysisId);
+      } catch (e) {
+        setServer({ status: "idle", done: 0, total: 0 });
+        say(apiError(e), "error");
+        return;
+      }
+      if (token !== serverToken.current) return;
+      if (a.status === "done") {
+        setServer({ status: "idle", done: 0, total: 0 });
+        const r = fromServer(forTree, a);
+        if (r) setReview(r);
+        return;
+      }
+      if (a.status === "failed") {
+        setServer({ status: "idle", done: 0, total: 0 });
+        say(t.account.status.failed, "error");
+        return;
+      }
+      setServer({ status: a.status, done: a.progress, total: a.total });
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+
+  async function runServerReview() {
+    if (!user) {
+      openAccount("signin");
+      return;
+    }
+    const id = dirty ? await saveGame() : saved!.id;
+    if (!id) return;
+    const token = ++serverToken.current;
+    cancelReview();
+    try {
+      const a = await api.requestAnalysis(id, SERVER_DEPTH[settings.level]);
+      setServer({ status: a.status === "running" ? "running" : "queued", done: a.progress, total: a.total });
+      await pollServer(a.id, tree, token);
+    } catch (e) {
+      setServer({ status: "idle", done: 0, total: 0 });
+      say(apiError(e), "error");
+    }
+  }
+
+  async function openSavedGame(id: string) {
+    try {
+      const g = await api.game(id);
+      const next = loadInput(g.pgn);
+      loadTree(next, { id: g.id });
+      setAccount((a) => ({ ...a, open: false }));
+      const latest = g.latest_analysis;
+      if (latest?.status === "done") {
+        const a = await api.analysis(latest.id);
+        const r = fromServer(next, a);
+        if (r) setReview(r);
+      } else if (latest && (latest.status === "queued" || latest.status === "running")) {
+        const token = ++serverToken.current;
+        setServer({ status: latest.status, done: latest.progress, total: latest.total });
+        pollServer(latest.id, next, token);
+      }
+    } catch (e) {
+      say(apiError(e), "error");
+    }
   }
 
   const stale = review.key !== "" && review.key !== lineKey;
@@ -255,15 +446,15 @@ export function Analysis() {
   async function copyText(text: string, okMsg: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setToast(okMsg);
+      say(okMsg);
     } catch {
-      setToast(t.copyFailed);
+      say(t.copyFailed, "error");
     }
   }
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2000);
+    const id = setTimeout(() => setToast(null), toast.tone === "error" ? 5000 : 2000);
     return () => clearTimeout(id);
   }, [toast]);
 
@@ -337,6 +528,10 @@ export function Analysis() {
           <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
             <Upload size={16} aria-hidden="true" />
             {t.importGame}
+          </button>
+          <button type="button" className="btn btn-quiet account-btn" onClick={() => openAccount(user ? "games" : "signin")}>
+            <UserRound size={16} aria-hidden="true" />
+            <span className="account-btn-label">{user ? user.display_name : t.account.signIn}</span>
           </button>
         </div>
       </header>
@@ -445,6 +640,11 @@ export function Analysis() {
               </div>
             )}
             <div className="movelist-tools">
+              {hasMoves && (
+                <button type="button" className="btn btn-quiet btn-sm" onClick={saveGame} disabled={!!saved && !dirty}>
+                  <Save size={14} aria-hidden="true" /> {saved && !dirty ? t.account.saved : saved ? t.account.saveChanges : t.account.save}
+                </button>
+              )}
               <button type="button" className="btn btn-quiet btn-sm" onClick={() => copyText(toPgn(tree), t.copied)}>
                 <Copy size={14} aria-hidden="true" /> {t.exportPgn}
               </button>
@@ -457,10 +657,10 @@ export function Analysis() {
               <button type="button" className="btn btn-quiet btn-sm" onClick={() => loadTree(emptyTree())}>
                 <SquarePlus size={14} aria-hidden="true" /> {t.newBoard}
               </button>
-              <span className="toast" role="status">
+              <span className="toast" role="status" data-tone={toast?.tone}>
                 {toast && (
                   <>
-                    <Check size={14} aria-hidden="true" /> {toast}
+                    {toast.tone === "ok" && <Check size={14} aria-hidden="true" />} {toast.text}
                   </>
                 )}
               </span>
@@ -479,6 +679,9 @@ export function Analysis() {
             stale={stale}
             onRun={runReview}
             onCancel={cancelReview}
+            source={!stale && review.status === "done" && review.source === "server" ? { engine: review.engine ?? "Stockfish", depth: review.depth ?? 0 } : undefined}
+            server={{ status: server.status, done: server.done, total: server.total, depth: SERVER_DEPTH[settings.level] }}
+            onServerRun={runServerReview}
             onSelect={setCurrentId}
             t={t}
           />
@@ -491,6 +694,24 @@ export function Analysis() {
           <a href="https://github.com/ColdWater712/everychess">{t.source}</a>
         </p>
       </footer>
+
+      <AccountDialog
+        open={account.open}
+        mode={account.mode}
+        onMode={(mode) => setAccount((a) => ({ ...a, mode }))}
+        onClose={() => setAccount((a) => ({ ...a, open: false }))}
+        user={user}
+        onUser={(u) => {
+          setUser(u);
+          if (u) setSettings((s) => ({ ...s, level: u.level, lang: u.lang }));
+          else setSaved(null);
+        }}
+        onOpenGame={openSavedGame}
+        gamesVersion={gamesVersion}
+        level={settings.level}
+        lang={settings.lang}
+        t={t}
+      />
 
       <ImportDialog
         open={importOpen}

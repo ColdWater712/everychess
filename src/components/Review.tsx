@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, Server } from "lucide-react";
 import type { GameNode } from "@/lib/tree";
 import { CLASS_ORDER, GLYPH, whiteWinPercent, type MoveReview, type PositionEval } from "@/lib/review";
 import type { Dict } from "@/lib/i18n";
@@ -16,6 +16,10 @@ type Props = {
   onRun: () => void;
   onCancel: () => void;
   onSelect: (id: string) => void;
+  /** Set when the shown result came from the server. */
+  source?: { engine: string; depth: number };
+  server: { status: "idle" | "queued" | "running"; done: number; total: number; depth: number };
+  onServerRun: () => void;
   t: Dict;
 };
 
@@ -73,7 +77,8 @@ function sideStats(line: GameNode[], reviews: Record<string, MoveReview>, white:
 }
 
 export function Review(props: Props) {
-  const { line, reviews, status, progress, stale, onRun, onCancel, t } = props;
+  const { line, reviews, status, progress, stale, onRun, onCancel, source, server, onServerRun, t } = props;
+  const serverBusy = server.status !== "idle";
   const hasMoves = line.length > 1;
   const reviewed = Object.keys(reviews).length > 0;
 
@@ -88,7 +93,13 @@ export function Review(props: Props) {
         <h2 id="review-title" className="review-title">
           {t.review}
         </h2>
-        {status === "running" ? (
+        {serverBusy ? (
+          <div className="review-progress">
+            <LoaderCircle className="spin" size={16} aria-hidden="true" />
+            <span aria-live="polite">{server.status === "queued" ? t.account.serverQueued : t.account.serverRunning(server.done, server.total)}</span>
+            {server.status === "running" && <progress max={server.total} value={server.done} />}
+          </div>
+        ) : status === "running" ? (
           <div className="review-progress">
             <LoaderCircle className="spin" size={16} aria-hidden="true" />
             <span aria-live="polite">{t.reviewRunning(progress.done, progress.total)}</span>
@@ -99,19 +110,27 @@ export function Review(props: Props) {
           </div>
         ) : (
           hasMoves && (
-            <button type="button" className={reviewed && !stale ? "btn btn-quiet" : "btn btn-primary"} onClick={onRun}>
-              {reviewed ? t.reviewAgain : t.reviewRun}
-            </button>
+            <div className="review-actions">
+              <button type="button" className="btn btn-quiet" onClick={onServerRun}>
+                <Server size={16} aria-hidden="true" />
+                {t.account.serverRun(server.depth)}
+              </button>
+              <button type="button" className={reviewed && !stale ? "btn btn-quiet" : "btn btn-primary"} onClick={onRun}>
+                {reviewed ? t.reviewAgain : t.reviewRun}
+              </button>
+            </div>
           )
         )}
       </header>
 
       {!hasMoves && <p className="review-note">{t.reviewNeedsMoves}</p>}
+      {source && reviewed && <p className="review-note review-source">{t.account.serverDone(source.engine, source.depth)}</p>}
       {stale && status !== "running" && reviewed && <p className="review-note">{t.reviewStale}</p>}
 
       {hasMoves && (reviewed || status === "running") && <EvalGraph {...props} />}
 
       {reviewed && status !== "running" && (
+        <div className="summary-wrap">
         <table className="summary">
           <thead>
             <tr>
@@ -126,7 +145,7 @@ export function Review(props: Props) {
                       {GLYPH[c]}
                     </span>
                   )}{" "}
-                  {t.classes[c]}
+                  <span className={GLYPH[c] ? "class-label" : undefined}>{t.classes[c]}</span>
                 </th>
               ))}
             </tr>
@@ -148,6 +167,7 @@ export function Review(props: Props) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
