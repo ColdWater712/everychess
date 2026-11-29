@@ -59,9 +59,11 @@ Migrasi database: `alembic upgrade head` (dijalankan otomatis saat container API
 
 ## Deploy
 
+Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasnya:
+
 - **Frontend (Vercel):** impor repositori, set `BACKEND_URL` ke alamat backend. `postinstall` menyalin Stockfish ke `public/stockfish`.
 - **Backend:** image dari `backend/Dockerfile` di host yang mendukung container (Railway, Render, Fly.io, atau VPS). Jalankan dua proses dari image yang sama: API (perintah bawaan) dan worker (`python -m app.worker`). Set `EC_DATABASE_URL` dan `EC_COOKIE_SECURE=true`. Lihat `backend/.env.example`.
-- **Database:** PostgreSQL terkelola (misalnya Neon atau Supabase).
+- **Database:** Neon. Connection string bawaan Neon (`postgresql://...?sslmode=require`) bisa ditempel langsung ke `EC_DATABASE_URL`.
 
 ## Struktur
 

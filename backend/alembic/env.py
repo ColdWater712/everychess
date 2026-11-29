@@ -21,10 +21,11 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 from app.config import get_settings  # noqa: E402
-from app.db import Base  # noqa: E402
+from app.db import Base, engine_options  # noqa: E402
 from app import models  # noqa: E402,F401
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# "%" is configparser syntax, so escape it (URL-encoded passwords contain it)
+config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
@@ -74,6 +75,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        **engine_options(get_settings().database_url),
     )
 
     async with connectable.connect() as connection:

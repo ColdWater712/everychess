@@ -1,6 +1,34 @@
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_database_url(url: str) -> str:
+    """Accepts the plain URL a host such as Neon hands out and makes it work with asyncpg.
+
+    `postgresql://u:p@host/db?sslmode=require&channel_binding=require` becomes
+    `postgresql+asyncpg://u:p@host/db?ssl=require`: asyncpg does not know libpq's
+    `sslmode` and `channel_binding`, it takes `ssl` instead.
+    """
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme
+    if scheme in ("postgres", "postgresql", "postgresql+psycopg", "postgresql+psycopg2"):
+        scheme = "postgresql+asyncpg"
+    query = dict(parse_qsl(parts.query))
+    sslmode = query.pop("sslmode", None)
+    query.pop("channel_binding", None)
+    if sslmode and sslmode != "disable" and "ssl" not in query:
+        query["ssl"] = "require" if sslmode in ("require", "prefer", "allow") else sslmode
+    if is_pooled(url):
+        # PgBouncer in transaction mode cannot keep prepared statements between transactions
+        query.setdefault("prepared_statement_cache_size", "0")
+    return urlunsplit((scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def is_pooled(url: str) -> bool:
+    return "-pooler." in (urlsplit(url).hostname or "")
 
 
 class Settings(BaseSettings):
@@ -19,6 +47,11 @@ class Settings(BaseSettings):
     max_pgn_chars: int = 100_000
     # Origins allowed to call the API directly (the Next.js proxy is same-origin and needs none).
     cors_origins: list[str] = []
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize(cls, v: str) -> str:
+        return normalize_database_url(v)
 
 
 @lru_cache
