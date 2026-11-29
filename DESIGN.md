@@ -1,0 +1,36 @@
+# Design
+
+Direction: the category standard for chess analysis (Lichess and Chess.com are the craft bar), chosen by the product owner on 2026-11-29. Tokens live in `src/app/globals.css`.
+
+## Colour
+
+- Graphite neutral ramp, dark by default (players review games after playing, often in the evening, for long sessions): `--bg #141517`, `--surface-1 #1b1c1f`, `--surface-2 #232428`, `--surface-3 #2d2f34`, hairlines at 8% and 16% of the text colour.
+- Text roles: `--text #ebe9e4`, `--text-2 #b4b1aa`, `--text-3 #8c8981`.
+- One accent, blue `#6aa6e6`, for the primary action, selection, the current move and engine arrows. Dark ink `#0d1a28` on it.
+- Board: light `#ead9bb`, dark `#b38a5e`; last move tinted yellow, selection tinted with the accent.
+- Move quality colours only carry meaning and always come with a word or a glyph: best `#74b360`, excellent `#93c27e`, inaccuracy `#e2b84d`, mistake `#e78d3e`, blunder `#e45e52`.
+
+## Type
+
+- UI: Figtree. Figures, scores, ratings and move numbers: JetBrains Mono with tabular figures.
+- Sizes 11 to 22px; weights 400, 500, 600. Sentence case everywhere.
+
+## Signature
+
+Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the move list, the verdict panel and the summary table. Good moves carry no glyph, so the weak ones stand out.
+
+## Components
+
+- Radii: 6 controls inside panels, 8 buttons and inputs, 12 panels.
+- Buttons: primary (accent fill), quiet (surface fill with hairline), icon buttons 40px (44px on phones).
+- Segmented controls for level and language are radio groups.
+- Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
+- Dialog: native `<dialog>` with light dismiss.
+
+## Layout
+
+Board column on the left with a vertical eval bar, side column (engine, verdict, move list) on the right, game review under the board. Under 1080px everything stacks; under 720px the eval bar turns horizontal above the board.
+
+## Motion
+
+One easing curve, 120 to 400ms, colour and transform only. No entrance animations. Reduced motion removes transitions.

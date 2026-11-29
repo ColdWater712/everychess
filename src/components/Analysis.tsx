@@ -1,0 +1,505 @@
+"use client";
+
+import { Chess } from "chess.js";
+import { ArrowUpDown, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, SquarePlus, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Board, type Arrow } from "./Board";
+import { EvalBar } from "./EvalBar";
+import { EnginePanel } from "./EnginePanel";
+import { ImportDialog } from "./ImportDialog";
+import { MoveList } from "./MoveList";
+import { Review } from "./Review";
+import { Engine, type EngineUpdate } from "@/lib/engine";
+import { DICTS, type Lang } from "@/lib/i18n";
+import type { Level } from "@/lib/accounts";
+import { GLYPH, formatScore, reviewMove, type MoveReview, type PositionEval } from "@/lib/review";
+import {
+  addMove,
+  deleteFrom,
+  emptyTree,
+  isOnMainline,
+  loadInput,
+  mainline,
+  pathTo,
+  promoteVariation,
+  pvToSan,
+  toPgn,
+  uciToSan,
+  type GameTree,
+} from "@/lib/tree";
+
+const LIVE_DEPTH: Record<Level, number> = { beginner: 16, advanced: 20, master: 24 };
+const LIVE_PV: Record<Level, number> = { beginner: 1, advanced: 3, master: 5 };
+const REVIEW_DEPTH: Record<Level, number> = { beginner: 12, advanced: 13, master: 15 };
+
+type Settings = { lang: Lang; level: Level; engineOn: boolean };
+
+function terminalEval(fen: string): PositionEval | null {
+  const c = new Chess(fen);
+  if (c.isCheckmate()) return { score: { type: "cp", value: c.turn() === "w" ? -10000 : 10000 }, best: null, pv: [], depth: 0 };
+  if (c.isDraw() || c.isStalemate()) return { score: { type: "cp", value: 0 }, best: null, pv: [], depth: 0 };
+  return null;
+}
+
+export function Analysis() {
+  const [settings, setSettings] = useState<Settings>({ lang: "id", level: "advanced", engineOn: true });
+  const [tree, setTree] = useState<GameTree>(() => emptyTree());
+  const [currentId, setCurrentId] = useState<string>(tree.rootId);
+  const [orientation, setOrientation] = useState<"white" | "black">("white");
+  const [importOpen, setImportOpen] = useState(false);
+  const [live, setLive] = useState<{ fen: string; update: EngineUpdate } | null>(null);
+  const [engineStatus, setEngineStatus] = useState<"idle" | "loading" | "running" | "failed">("idle");
+  const [review, setReview] = useState<{
+    status: "idle" | "running" | "done";
+    progress: { done: number; total: number };
+    evals: Record<string, PositionEval>;
+    reviews: Record<string, MoveReview>;
+    key: string;
+  }>({ status: "idle", progress: { done: 0, total: 0 }, evals: {}, reviews: {}, key: "" });
+  const [toast, setToast] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const t = DICTS[settings.lang];
+  const liveEngine = useRef<Engine | null>(null);
+  const reviewEngine = useRef<Engine | null>(null);
+  const reviewToken = useRef(0);
+
+  const node = tree.nodes[currentId] ?? tree.nodes[tree.rootId];
+  const line = useMemo(() => mainline(tree), [tree]);
+  const lineKey = line.map((n) => n.uci ?? n.fen).join(" ");
+  const chess = useMemo(() => new Chess(node.fen), [node.fen]);
+
+  // Restore settings and the last game after hydration
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("ec:settings") ?? "null");
+      const browserLang: Lang = navigator.language.toLowerCase().startsWith("id") ? "id" : "en";
+      const next: Settings = { lang: browserLang, level: "advanced", engineOn: true, ...(s ?? {}) };
+      const pgn = localStorage.getItem("ec:pgn");
+      /* eslint-disable react-hooks/set-state-in-effect -- one-time restore from storage after hydration */
+      setSettings(next);
+      if (pgn) {
+        const restored = loadInput(pgn);
+        setTree(restored);
+        const ml = mainline(restored);
+        setCurrentId(ml[ml.length - 1].id);
+      }
+    } catch {}
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("ec:settings", JSON.stringify(settings));
+    document.documentElement.lang = settings.lang;
+  }, [settings, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (tree.nodes[tree.rootId].children.length || tree.headers.FEN) localStorage.setItem("ec:pgn", toPgn(tree));
+    else localStorage.removeItem("ec:pgn");
+  }, [tree, loaded]);
+
+  useEffect(() => {
+    return () => {
+      liveEngine.current?.dispose();
+      reviewEngine.current?.dispose();
+    };
+  }, []);
+
+  // Live analysis of the shown position
+  const gameOver = chess.isCheckmate() ? t.checkmate : chess.isStalemate() ? t.stalemate : chess.isDraw() ? t.draw : null;
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (!settings.engineOn || gameOver) {
+      liveEngine.current?.stop();
+      return;
+    }
+    if (!liveEngine.current) liveEngine.current = new Engine();
+    const fen = node.fen;
+    let cancelled = false;
+    liveEngine.current
+      .analyse(fen, {
+        multipv: LIVE_PV[settings.level],
+        depth: LIVE_DEPTH[settings.level],
+        onUpdate: (u) => {
+          if (cancelled) return;
+          setEngineStatus("running");
+          setLive({ fen, update: u });
+        },
+      })
+      .catch(() => !cancelled && setEngineStatus("failed"));
+    return () => {
+      cancelled = true;
+    };
+  }, [node.fen, settings.engineOn, settings.level, gameOver, loaded]);
+
+  const liveUpdate = live && live.fen === node.fen && settings.engineOn ? live.update : null;
+
+  // Navigation
+  const go = useCallback(
+    (dir: "first" | "prev" | "next" | "last") => {
+      const n = tree.nodes[currentId];
+      if (dir === "prev" && n.parent) setCurrentId(n.parent);
+      if (dir === "next" && n.children[0]) setCurrentId(n.children[0]);
+      if (dir === "first") setCurrentId(tree.rootId);
+      if (dir === "last") {
+        let cur = n;
+        while (cur.children[0]) cur = tree.nodes[cur.children[0]];
+        setCurrentId(cur.id);
+      }
+    },
+    [tree, currentId],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || importOpen) return;
+      const target = e.composedPath()[0] as HTMLElement;
+      if (target?.matches?.(':read-write, select, input, [role="grid"] *, [role="tab"]')) return;
+      const map: Record<string, "first" | "prev" | "next" | "last"> = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last" };
+      const dir = map[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      go(dir);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, importOpen]);
+
+  function play(m: { from: string; to: string; promotion?: string } | string) {
+    const r = addMove(tree, currentId, m);
+    if (!r) return;
+    setTree(r.tree);
+    setCurrentId(r.id);
+  }
+
+  function playUci(uci: string) {
+    play({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  }
+
+  function loadTree(next: GameTree) {
+    cancelReview();
+    setTree(next);
+    setReview({ status: "idle", progress: { done: 0, total: 0 }, evals: {}, reviews: {}, key: "" });
+    const ml = mainline(next);
+    setCurrentId(ml[0].id);
+    const nameMatch = (s?: string) => (s ?? "").toLowerCase();
+    let saved: Record<string, string> = {};
+    try {
+      saved = JSON.parse(localStorage.getItem("ec:usernames") ?? "{}");
+    } catch {}
+    const mine = Object.values(saved).map(nameMatch).filter(Boolean);
+    setOrientation(mine.includes(nameMatch(next.headers.Black)) && !mine.includes(nameMatch(next.headers.White)) ? "black" : "white");
+  }
+
+  // Whole-game review
+  function cancelReview() {
+    reviewToken.current++;
+    reviewEngine.current?.stop();
+    setReview((r) => ({ ...r, status: Object.keys(r.reviews).length ? "done" : "idle" }));
+  }
+
+  async function runReview() {
+    const token = ++reviewToken.current;
+    if (!reviewEngine.current) reviewEngine.current = new Engine();
+    const nodes = line;
+    const evals: Record<string, PositionEval> = {};
+    const reviews: Record<string, MoveReview> = {};
+    const key = lineKey;
+    setReview({ status: "running", progress: { done: 0, total: nodes.length - 1 }, evals, reviews, key });
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      let ev = terminalEval(n.fen);
+      if (!ev) {
+        try {
+          const res = await reviewEngine.current.analyse(n.fen, { multipv: 1, depth: REVIEW_DEPTH[settings.level] });
+          if (token !== reviewToken.current) return;
+          const top = res.lines[0];
+          if (!top) continue;
+          ev = { score: top.score, best: res.bestmove ?? top.pv[0] ?? null, pv: top.pv, depth: top.depth };
+        } catch {
+          setEngineStatus("failed");
+          return;
+        }
+      }
+      if (token !== reviewToken.current) return;
+      evals[n.id] = ev;
+      if (i > 0 && evals[nodes[i - 1].id] && n.uci) {
+        const whiteMoved = nodes[i - 1].fen.split(" ")[1] === "w";
+        reviews[n.id] = reviewMove(evals[nodes[i - 1].id], ev, n.uci, whiteMoved);
+      }
+      setReview({ status: "running", progress: { done: i, total: nodes.length - 1 }, evals: { ...evals }, reviews: { ...reviews }, key });
+    }
+    if (token === reviewToken.current) setReview({ status: "done", progress: { done: nodes.length - 1, total: nodes.length - 1 }, evals, reviews, key });
+  }
+
+  const stale = review.key !== "" && review.key !== lineKey;
+  const reviewsShown = stale ? {} : review.reviews;
+
+  // Arrows: the engine's first moves, strongest drawn heaviest
+  const arrows: Arrow[] = useMemo(() => {
+    if (!liveUpdate || gameOver) return [];
+    const lines = settings.level === "beginner" ? liveUpdate.lines.slice(0, 1) : liveUpdate.lines.slice(0, 3);
+    return lines
+      .filter((l) => l.pv[0])
+      .map((l, i) => ({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), weight: i === 0 ? 1 : 0.45 - i * 0.1 }));
+  }, [liveUpdate, gameOver, settings.level]);
+
+  const reviewOfCurrent = reviewsShown[node.id];
+  const parent = node.parent ? tree.nodes[node.parent] : null;
+  const evalForBar = liveUpdate?.lines[0]?.score ?? (stale ? null : review.evals[node.id]?.score) ?? terminalEval(node.fen)?.score ?? null;
+
+  async function copyText(text: string, okMsg: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast(okMsg);
+    } catch {
+      setToast(t.copyFailed);
+    }
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  function downloadPgn() {
+    const blob = new Blob([toPgn(tree)], { type: "application/x-chess-pgn" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const w = tree.headers.White && tree.headers.White !== "?" ? tree.headers.White : "white";
+    const b = tree.headers.Black && tree.headers.Black !== "?" ? tree.headers.Black : "black";
+    a.download = `everychess-${w}-${b}.pgn`.replace(/[^\w.-]+/g, "_");
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  const players = {
+    white: { name: tree.headers.White && tree.headers.White !== "?" ? tree.headers.White : t.white, rating: tree.headers.WhiteElo },
+    black: { name: tree.headers.Black && tree.headers.Black !== "?" ? tree.headers.Black : t.black, rating: tree.headers.BlackElo },
+  };
+  const top = orientation === "white" ? "black" : "white";
+  const bottom = orientation === "white" ? "white" : "black";
+  const onMain = isOnMainline(tree, currentId);
+  const moveLabel = (n: { ply: number; san: string | null }) => {
+    const before = n.ply - 1;
+    return `${Math.floor(before / 2) + 1}${before % 2 === 0 ? "." : "..."} ${n.san}`;
+  };
+
+  return (
+    <>
+      <header className="topbar">
+        <a className="skip" href="#board">
+          {t.skip}
+        </a>
+        <span className="brand">
+          <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="0" y="0" width="8" height="8" />
+            <rect x="8" y="8" width="8" height="8" />
+            <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
+          </svg>
+          EveryChess
+        </span>
+        <nav className="topnav" aria-label="EveryChess">
+          <a href="#board" aria-current="page">
+            {t.navAnalysis}
+          </a>
+        </nav>
+        <div className="topbar-controls">
+          <fieldset className="segmented" aria-label={t.level}>
+            <legend className="sr-only">{t.level}</legend>
+            {(["beginner", "advanced", "master"] as const).map((l) => (
+              <label key={l} title={t.levelHint[l]}>
+                <input
+                  type="radio"
+                  name="level"
+                  value={l}
+                  checked={settings.level === l}
+                  onChange={() => setSettings({ ...settings, level: l })}
+                />
+                <span>{t.levels[l]}</span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="segmented segmented-lang" aria-label={t.language}>
+            <legend className="sr-only">{t.language}</legend>
+            {(["id", "en"] as const).map((l) => (
+              <label key={l}>
+                <input type="radio" name="lang" value={l} checked={settings.lang === l} onChange={() => setSettings({ ...settings, lang: l })} />
+                <span lang={l}>{l.toUpperCase()}</span>
+              </label>
+            ))}
+          </fieldset>
+          <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
+            <Upload size={16} aria-hidden="true" />
+            {t.importGame}
+          </button>
+        </div>
+      </header>
+
+      <main className="workspace" id="board" tabIndex={-1}>
+        <div className="stage">
+          <EvalBar score={evalForBar} orientation={orientation} locale={t.locale} label={t.engine} />
+          <div className="board-col">
+            <div className="player">
+              <span className="side-chip" data-side={top === "white" ? "w" : "b"} aria-hidden="true" />
+              <span className="player-name">{players[top].name}</span>
+              {players[top].rating && <span className="player-rating">{players[top].rating}</span>}
+            </div>
+            <Board fen={node.fen} orientation={orientation} lastMove={node.uci} arrows={arrows} onMove={play} t={t} />
+            <div className="player">
+              <span className="side-chip" data-side={bottom === "white" ? "w" : "b"} aria-hidden="true" />
+              <span className="player-name">{players[bottom].name}</span>
+              {players[bottom].rating && <span className="player-rating">{players[bottom].rating}</span>}
+              {tree.headers.Result && tree.headers.Result !== "*" && <span className="player-result">{tree.headers.Result}</span>}
+            </div>
+            <div className="controls" role="toolbar" aria-label={t.moves}>
+              <button type="button" className="icon-btn" aria-label={t.flip} title={t.flip} onClick={() => setOrientation(orientation === "white" ? "black" : "white")}>
+                <ArrowUpDown size={18} aria-hidden="true" />
+              </button>
+              <span className="controls-gap" />
+              <button type="button" className="icon-btn" aria-label={t.first} title={t.first} onClick={() => go("first")} disabled={!node.parent}>
+                <ChevronFirst size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-btn icon-btn-wide" aria-label={t.prev} title={t.prev} onClick={() => go("prev")} disabled={!node.parent}>
+                <ChevronLeft size={20} aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-btn icon-btn-wide" aria-label={t.next} title={t.next} onClick={() => go("next")} disabled={!node.children.length}>
+                <ChevronRight size={20} aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-btn" aria-label={t.last} title={t.last} onClick={() => go("last")} disabled={!node.children.length}>
+                <ChevronLast size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside className="side">
+          <EnginePanel
+            on={settings.engineOn}
+            status={engineStatus === "failed" ? "failed" : liveUpdate ? "running" : "loading"}
+            update={liveUpdate}
+            fen={node.fen}
+            level={settings.level}
+            gameOver={gameOver}
+            onToggle={() => setSettings({ ...settings, engineOn: !settings.engineOn })}
+            onPlay={playUci}
+            t={t}
+          />
+
+          {reviewOfCurrent && parent && node.uci && (
+            <section className="verdict" data-class={reviewOfCurrent.classification} aria-live="polite">
+              <p className="verdict-head">
+                <span className="glyph glyph-lg" data-class={reviewOfCurrent.classification} aria-hidden="true">
+                  {GLYPH[reviewOfCurrent.classification] || <Check size={15} strokeWidth={2.5} />}
+                </span>
+                <span className="verdict-move">{moveLabel(node)}</span>
+                <span className="verdict-class">{t.classes[reviewOfCurrent.classification]}</span>
+              </p>
+              <p className="verdict-text">
+                {reviewOfCurrent.classification === "best"
+                  ? t.explain.best(node.san!)
+                  : reviewOfCurrent.classification === "excellent" || reviewOfCurrent.classification === "good"
+                    ? t.explain.close(node.san!, uciToSan(parent.fen, reviewOfCurrent.bestUci ?? ""))
+                    : t.explain.worse(
+                        node.san!,
+                        uciToSan(parent.fen, reviewOfCurrent.bestUci ?? ""),
+                        formatScore(reviewOfCurrent.before, t.locale),
+                        formatScore(reviewOfCurrent.after, t.locale),
+                      )}
+              </p>
+              {reviewOfCurrent.classification !== "best" && reviewOfCurrent.bestPv.length > 0 && (
+                <p className="verdict-line">
+                  <span className="verdict-line-label">{t.explain.line}</span>
+                  <button type="button" className="line-moves" onClick={() => setCurrentId(parent.id) /* back to the moment of choice */}>
+                    {pvToSan(parent.fen, reviewOfCurrent.bestPv, 8).join(" ")}
+                  </button>
+                </p>
+              )}
+              <p className="verdict-note">{t.explain.later}</p>
+            </section>
+          )}
+
+          <section className="movelist" aria-label={t.moves}>
+            <MoveList tree={tree} currentId={currentId} reviews={reviewsShown} onSelect={setCurrentId} t={t} />
+            {!onMain && (
+              <div className="var-tools" role="group" aria-label={t.variationTools}>
+                <button type="button" className="btn btn-quiet btn-sm" onClick={() => setTree(promoteVariation(tree, pathTo(tree, currentId).find((n, i, arr) => i > 0 && tree.nodes[arr[i - 1].id].children[0] !== n.id)!.id))}>
+                  <CornerUpLeft size={14} aria-hidden="true" /> {t.promoteVar}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={() => {
+                    const p = tree.nodes[currentId].parent!;
+                    setTree(deleteFrom(tree, currentId));
+                    setCurrentId(p);
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" /> {t.deleteFrom}
+                </button>
+              </div>
+            )}
+            <div className="movelist-tools">
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => copyText(toPgn(tree), t.copied)}>
+                <Copy size={14} aria-hidden="true" /> {t.exportPgn}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={downloadPgn}>
+                <Download size={14} aria-hidden="true" /> {t.downloadPgn}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => copyText(node.fen, t.fenCopied)}>
+                <Copy size={14} aria-hidden="true" /> {t.copyFen}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => loadTree(emptyTree())}>
+                <SquarePlus size={14} aria-hidden="true" /> {t.newBoard}
+              </button>
+              <span className="toast" role="status">
+                {toast && (
+                  <>
+                    <Check size={14} aria-hidden="true" /> {toast}
+                  </>
+                )}
+              </span>
+            </div>
+          </section>
+        </aside>
+
+        <div className="below">
+          <Review
+            line={line}
+            evals={stale ? {} : review.evals}
+            reviews={reviewsShown}
+            currentId={currentId}
+            status={review.status}
+            progress={review.progress}
+            stale={stale}
+            onRun={runReview}
+            onCancel={cancelReview}
+            onSelect={setCurrentId}
+            t={t}
+          />
+        </div>
+      </main>
+
+      <footer className="footer">
+        <p>
+          {t.footer}{" "}
+          <a href="https://github.com/ColdWater712/everychess">{t.source}</a>
+        </p>
+      </footer>
+
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onLoad={loadTree}
+        level={settings.level}
+        onLevel={(l) => setSettings({ ...settings, level: l })}
+        t={t}
+      />
+    </>
+  );
+}
