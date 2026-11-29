@@ -21,7 +21,23 @@ Analisis partai catur dengan Stockfish, langsung di browser. Tahap 1 dari rencan
 - Analisis di server dengan Stockfish asli (kedalaman 16/18/22 sesuai level). Hasilnya tersimpan dan muncul lagi saat partai dibuka.
 - Kuota analisis server per hari dan batas jumlah partai per akun.
 
-Penjelasan alasan tiap langkah oleh AI direncanakan untuk tahap 3. Tabel `move_evals` sudah punya kolom `facts` untuk fakta yang akan diekstrak di tahap itu.
+## Fitur tahap 3: penjelasan tiap langkah
+
+Tombol **Jelaskan langkah ini** muncul di bawah penilaian langkah setelah partai dianalisis di server.
+
+1. **Fakta dari kode** (`backend/app/facts.py`): worker mendeteksi garpu, ikatan, skak tersingkap, mat (termasuk mat baris belakang), mat yang terlewat atau dibiarkan, bidak tergantung, perubahan materi di lanjutan engine, bidak dobel/terisolasi, dan hilangnya hak rokade. Untuk langkah yang lemah, worker juga mencari ancaman lawan dengan menganalisis posisi seolah giliran dilewati.
+2. **Penjelasan oleh Claude** (`backend/app/explainer.py`): model hanya menerima fakta itu dan menjawab dalam JSON (ringkasan, penjelasan, langkah lebih baik, pelajaran) sesuai bahasa dan level.
+3. **Verifikasi**: setiap langkah dan petak yang disebut harus ada di fakta, `better_move` harus langkah pertama engine, dan motif yang disebut (misalnya "garpu") harus terdeteksi. Gagal sekali: diminta ulang dengan alasan penolakan. Gagal dua kali: penjelasan templat dari fakta.
+4. **Cache** per posisi, langkah, bahasa, level, versi engine, versi prompt, dan model, dipakai bersama semua pengguna. Ada kuota harian per akun dan tombol suka/tidak suka untuk menilai penjelasan.
+
+Tanpa `EC_ANTHROPIC_API_KEY`, semua penjelasan memakai templat. Model bawaan `claude-opus-5-5` dengan effort `medium`; bisa diganti lewat `EC_EXPLAINER_MODEL` dan `EC_EXPLAINER_EFFORT`.
+
+Set evaluasi ada di `backend/eval/` (8 posisi awal; target DPPL 200 posisi yang dinilai pemain kuat):
+
+```bash
+docker compose run --rm --no-deps -v ./backend/eval:/app/eval worker python -m eval.run            # cek fakta
+docker compose run --rm --no-deps -v ./backend/eval:/app/eval worker python -m eval.run --explain  # + penjelasan (berbayar)
+```
 
 ## Arsitektur
 
@@ -82,6 +98,11 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `backend/app/worker.py` | Worker analisis Stockfish |
 | `backend/app/review.py` | Klasifikasi langkah, sama dengan `src/lib/review.ts` |
 | `backend/alembic/` | Migrasi database |
+| `backend/app/facts.py` | Detektor motif dan fakta per langkah |
+| `backend/app/explainer.py` | Prompt, verifikasi, dan templat penjelasan |
+| `backend/app/llm.py` | Klien Claude |
+| `backend/eval/` | Set evaluasi |
+| `src/components/Explain.tsx` | Panel penjelasan |
 
 Ambang klasifikasi langkah masih nilai awal dan perlu dikalibrasi.
 

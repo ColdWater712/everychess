@@ -7,3 +7,4 @@ pydantic-settings==2.12.*
 argon2-cffi==25.1.*
 chess==1.11.*
 email-validator==2.3.*
+anthropic==2.14.*

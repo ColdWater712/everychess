@@ -7,12 +7,13 @@ import { Board, type Arrow } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { EnginePanel } from "./EnginePanel";
 import { AccountDialog, type AccountMode } from "./AccountDialog";
+import { Explain } from "./Explain";
 import { ImportDialog } from "./ImportDialog";
 import { MoveList } from "./MoveList";
 import { Review } from "./Review";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import { DICTS, type Lang } from "@/lib/i18n";
-import { ApiError, api, type ServerAnalysis, type User } from "@/lib/api";
+import { ApiError, api, type MoveExplanation, type ServerAnalysis, type User } from "@/lib/api";
 import type { Level } from "@/lib/accounts";
 import { GLYPH, formatScore, reviewMove, type Classification, type MoveReview, type PositionEval } from "@/lib/review";
 import {
@@ -42,6 +43,7 @@ type ReviewState = {
   reviews: Record<string, MoveReview>;
   key: string;
   source: "browser" | "server";
+  analysisId?: string;
   engine?: string;
   depth?: number;
 };
@@ -79,6 +81,7 @@ function fromServer(t: GameTree, a: ServerAnalysis): ReviewState | null {
     reviews,
     key: keyOf(t),
     source: "server",
+    analysisId: a.id,
     engine: a.engine_version ?? "Stockfish",
     depth: a.depth,
   };
@@ -109,6 +112,7 @@ export function Analysis() {
   const [gamesVersion, setGamesVersion] = useState(0);
   const [server, setServer] = useState<{ status: "idle" | "queued" | "running"; done: number; total: number }>({ status: "idle", done: 0, total: 0 });
   const serverToken = useRef(0);
+  const [explanations, setExplanations] = useState<Record<string, MoveExplanation>>({});
   const [loaded, setLoaded] = useState(false);
 
   const t = DICTS[settings.lang];
@@ -595,6 +599,7 @@ export function Analysis() {
                 <span className="verdict-move">{moveLabel(node)}</span>
                 <span className="verdict-class">{t.classes[reviewOfCurrent.classification]}</span>
               </p>
+              {!explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`] && (
               <p className="verdict-text">
                 {reviewOfCurrent.classification === "best"
                   ? t.explain.best(node.san!)
@@ -607,6 +612,7 @@ export function Analysis() {
                         formatScore(reviewOfCurrent.after, t.locale),
                       )}
               </p>
+              )}
               {reviewOfCurrent.classification !== "best" && reviewOfCurrent.bestPv.length > 0 && (
                 <p className="verdict-line">
                   <span className="verdict-line-label">{t.explain.line}</span>
@@ -615,7 +621,20 @@ export function Analysis() {
                   </button>
                 </p>
               )}
-              <p className="verdict-note">{t.explain.later}</p>
+              {line.some((n) => n.id === node.id) && (
+                <Explain
+                  key={node.id}
+                  analysisId={!stale && review.source === "server" ? (review.analysisId ?? null) : null}
+                  ply={line.findIndex((n) => n.id === node.id)}
+                  lang={settings.lang}
+                  level={settings.level}
+                  cached={explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`]}
+                  onResult={(e) => setExplanations((m) => ({ ...m, [`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`]: e }))}
+                  onServerRun={runServerReview}
+                  serverBusy={server.status !== "idle"}
+                  t={t}
+                />
+              )}
             </section>
           )}
 

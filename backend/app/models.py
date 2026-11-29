@@ -107,3 +107,34 @@ class MoveEval(Base):
     facts: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
     analysis: Mapped[Analysis] = relationship(back_populates="evals")
+
+
+class Explanation(Base):
+    """Cached explanation, shared by everyone who asks about the same move at the same level and language."""
+
+    __tablename__ = "explanations"
+
+    cache_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    fen: Mapped[str] = mapped_column(String(100))
+    move_uci: Mapped[str] = mapped_column(String(5))
+    lang: Mapped[str] = mapped_column(String(4))
+    level: Mapped[str] = mapped_column(String(16))
+    summary: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(Text)
+    better_move: Mapped[str | None] = mapped_column(String(12))
+    lesson: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(10))  # ai | template
+    model: Mapped[str | None] = mapped_column(String(60))
+    prompt_version: Mapped[str] = mapped_column(String(10))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now(), index=True)
+
+
+class Feedback(Base):
+    __tablename__ = "explanation_feedback"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    cache_key: Mapped[str] = mapped_column(ForeignKey("explanations.cache_key", ondelete="CASCADE"), primary_key=True)
+    value: Mapped[int] = mapped_column(Integer)  # 1 helpful, -1 wrong or unclear
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())

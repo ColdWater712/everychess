@@ -16,6 +16,7 @@ from .config import get_settings
 from .db import SessionLocal
 from .models import Analysis, MoveEval, UserGame
 from .pgn import parse_game
+from .facts import Eval, build_facts
 from .review import Score, review_move
 
 log = logging.getLogger("everychess.worker")
@@ -79,10 +80,14 @@ async def run_job(job: Analysis, engine: chess.engine.UciProtocol) -> None:
         await db.commit()
 
         limit = chess.engine.Limit(depth=job.depth)
+        threat_limit = chess.engine.Limit(depth=get_settings().threat_depth)
         prev: tuple[Score, str | None] | None = None
+        prev_pv: list[str] = []
+        prev_board: chess.Board | None = None
         for ply in range(len(moves) + 1):
             played = moves[ply - 1] if ply > 0 else None
             if played is not None:
+                prev_board = board.copy(stack=False)
                 board.push(played)
             score = _terminal(board)
             best, pv, depth = None, [], 0
@@ -104,11 +109,29 @@ async def run_job(job: Analysis, engine: chess.engine.UciProtocol) -> None:
                 depth=depth,
                 facts={},
             )
-            if played is not None and prev is not None:
+            if played is not None and prev is not None and prev_board is not None:
                 white_moved = board.turn == chess.BLACK
                 row.classification, row.loss, row.accuracy = review_move(prev[0], score, prev[1], played.uci(), white_moved)
+                # What the opponent threatened before a weak move: search the position with the turn passed
+                threat: list[str] | None = None
+                if row.classification in ("inaccuracy", "mistake", "blunder") and not prev_board.is_check():
+                    nb = prev_board.copy(stack=False)
+                    nb.push(chess.Move.null())
+                    if nb.is_valid() and not nb.is_game_over():
+                        tinfo = await engine.analyse(nb, threat_limit)
+                        threat = [m.uci() for m in tinfo.get("pv", [])][:4]
+                row.facts = build_facts(
+                    prev_board,
+                    played,
+                    Eval(prev[0].type, prev[0].value, prev[1], prev_pv),
+                    Eval(score.type, score.value, best, pv),
+                    row.classification,
+                    row.loss,
+                    threat,
+                )
             db.add(row)
             prev = (score, best)
+            prev_pv = pv
             # Commit every few plies so the client sees progress
             if ply % 4 == 0 or ply == len(moves):
                 await db.execute(update(Analysis).where(Analysis.id == job.id).values(progress=ply))

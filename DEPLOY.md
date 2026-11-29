@@ -42,6 +42,7 @@ Kedua layanan dibangun dari `backend/Dockerfile` yang sama. Bedanya hanya perint
    | `EC_DATABASE_URL` | connection string dari Neon |
    | `EC_COOKIE_SECURE` | `true` |
    | `PORT` | `8000` |
+   | `EC_ANTHROPIC_API_KEY` | API key dari [console.anthropic.com](https://console.anthropic.com), opsional. Tanpa ini penjelasan memakai templat. |
 5. Deploy. Setelah berhasil, buka **Settings → Networking → Generate Domain** (port 8000). Hasilnya seperti `everychess-api-production.up.railway.app`.
 6. Cek di browser: `https://<domain-api>/api/health` harus menampilkan `{"status":"ok"}`.
 

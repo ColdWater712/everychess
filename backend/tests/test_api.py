@@ -127,3 +127,62 @@ async def test_delete_account_removes_games(client, user):
     assert (await client.get("/api/auth/me")).status_code == 401
     again = await client.post("/api/auth/login", json={"email": user["email"], "password": user["password"]})
     assert again.status_code == 401
+
+
+async def _done_analysis(client):
+    """Saves the scholar's mate game and writes a finished analysis straight into the database."""
+    import chess
+
+    from app.db import SessionLocal
+    from app.models import Analysis, MoveEval
+
+    game = (await client.post("/api/games", json={"pgn": SCHOLAR})).json()
+    me = (await client.get("/api/auth/me")).json()
+    evals = [
+        ("cp", 30, "e2e4", ["e2e4"]),
+        ("cp", 30, "e7e5", ["e7e5"]),
+        ("cp", 30, "g1f3", ["g1f3"]),
+        ("cp", -20, "b8c6", ["b8c6"]),
+        ("cp", -20, "f1c4", ["f1c4"]),
+        ("cp", -30, "d8e7", ["d8e7", "g1f3"]),
+        ("mate", 1, "h5f7", ["h5f7"]),
+        ("cp", 10000, None, []),
+    ]
+    moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"]
+    board = chess.Board()
+    async with SessionLocal() as db:
+        job = Analysis(game_id=game["id"], user_id=me["id"], status="done", depth=16, total=7, progress=7, engine_version="Stockfish 17.1")
+        db.add(job)
+        await db.flush()
+        for ply, (t, v, best, pv) in enumerate(evals):
+            if ply:
+                board.push_uci(moves[ply - 1])
+            cls = "blunder" if ply == 6 else ("best" if ply else None)
+            db.add(MoveEval(analysis_id=job.id, ply=ply, fen=board.fen(), move_uci=moves[ply - 1] if ply else None, score_type=t,
+                            score_value=v, best_uci=best, pv=pv, depth=16, classification=cls, loss=48.0 if ply == 6 else 0.0,
+                            accuracy=10.0, facts={}))
+        await db.commit()
+        return str(job.id)
+
+
+async def test_explanation_template_cache_and_feedback(client, user):
+    analysis_id = await _done_analysis(client)
+    r = await client.post("/api/explanations", json={"analysis_id": analysis_id, "ply": 6, "lang": "en"})
+    assert r.status_code == 200, r.text
+    e = r.json()
+    assert e["source"] == "template" and e["better_move"] == "Qe7" and not e["cached"]
+    again = (await client.post("/api/explanations", json={"analysis_id": analysis_id, "ply": 6, "lang": "en"})).json()
+    assert again["cached"] and again["key"] == e["key"]
+    other_lang = (await client.post("/api/explanations", json={"analysis_id": analysis_id, "ply": 6, "lang": "id"})).json()
+    assert other_lang["key"] != e["key"]
+    fb = await client.post(f"/api/explanations/{e['key']}/feedback", json={"value": -1, "note": "unclear"})
+    assert fb.status_code == 204
+    assert (await client.post(f"/api/explanations/{e['key']}/feedback", json={"value": 1})).status_code == 204
+
+
+async def test_explanation_requires_own_finished_analysis(client, user):
+    analysis_id = await _done_analysis(client)
+    assert (await client.post("/api/explanations", json={"analysis_id": analysis_id, "ply": 99})).status_code == 404
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=HEADERS) as other:
+        await other.post("/api/auth/register", json={"email": "intruder@example.com", "password": "intruder pass", "display_name": "I"})
+        assert (await other.post("/api/explanations", json={"analysis_id": analysis_id, "ply": 6})).status_code == 404

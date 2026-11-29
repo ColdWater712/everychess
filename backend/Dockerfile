@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
+COPY eval ./eval
 
 RUN useradd --create-home --uid 10001 everychess
 USER everychess

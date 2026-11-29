@@ -1,0 +1,8 @@
+{"id": "scholar-nf6", "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3", "move": "Nf6", "expect": ["allows_mate"], "note": "Blocks nothing: Qxf7# follows."}
+{"id": "fork-nc7", "fen": "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", "move": "Nc7+", "expect": ["fork"], "note": "Knight forks king and rook."}
+{"id": "pin-bb5", "fen": "4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", "move": "Bb5", "expect": ["pin"], "note": "Bishop pins the knight to the king."}
+{"id": "discovered-nd4", "fen": "4k3/8/8/8/8/8/4N3/4R1K1 w - - 0 1", "move": "Nd4+", "expect": ["discovered_check"], "note": "Knight steps off the e-file with check from the rook."}
+{"id": "back-rank-ra8", "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "move": "Ra8#", "expect": ["back_rank_mate"], "note": "Pawns on f7 g7 h7 trap the king."}
+{"id": "hang-queen", "fen": "4k3/8/3p4/8/8/6Q1/8/4K3 w - - 0 1", "move": "Qe5+", "expect": ["hangs_piece"], "note": "Queen walks into a pawn capture."}
+{"id": "missed-mate", "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "move": "h3", "expect": ["missed_mate"], "note": "Ra8# was available."}
+{"id": "allow-back-rank", "fen": "3r2k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "move": "Ra7", "expect": ["allows_mate"], "note": "The rook leaves the first rank and Rd1# follows."}

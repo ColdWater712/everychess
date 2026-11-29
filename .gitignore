@@ -56,3 +56,6 @@ __pycache__/
 .pytest_cache/
 !.env.example
 !backend/.env.example
+
+# evaluation output
+backend/eval/report.jsonl

@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     daily_analysis_quota: int = 30
     max_games_per_user: int = 500
     max_pgn_chars: int = 100_000
+    # Explanations (stage 3). Without a key, the API answers with template explanations.
+    anthropic_api_key: str | None = None
+    explainer_model: str = "claude-opus-5-5"
+    explainer_effort: str = "medium"
+    daily_explanation_quota: int = 100
+    # Depth of the extra search for what the opponent threatened, run for weak moves only
+    threat_depth: int = 12
     # Origins allowed to call the API directly (the Next.js proxy is same-origin and needs none).
     cors_origins: list[str] = []
 

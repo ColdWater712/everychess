@@ -48,6 +48,17 @@ export type ServerEval = {
 
 export type ServerAnalysis = AnalysisSummary & { game_id: string; engine_version: string | null; error: string | null; evals: ServerEval[] };
 
+export type MoveExplanation = {
+  key: string;
+  summary: string;
+  explanation: string;
+  better_move: string | null;
+  lesson: string;
+  source: "ai" | "template";
+  model: string | null;
+  cached: boolean;
+};
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -101,4 +112,6 @@ export const api = {
   deleteGame: (id: string) => call<void>("DELETE", `/api/games/${id}`),
   requestAnalysis: (gameId: string, depth?: number) => call<ServerAnalysis>("POST", `/api/games/${gameId}/analyses`, depth ? { depth } : {}),
   analysis: (id: string) => call<ServerAnalysis>("GET", `/api/analyses/${id}`),
+  explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
+  feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
 };
