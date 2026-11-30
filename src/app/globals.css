@@ -1425,6 +1425,20 @@ body { overflow-x: clip; }
   .profile-link { width: 36px; padding: 0; justify-content: center; }
 }
 
+/* ---------- Linked accounts box on signup ---------- */
+.auth-link-box {
+  display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.auth-link-title {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13.5px; font-weight: 600; color: var(--text);
+}
+.auth-link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) {
+  .auth-link-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Study Hub & Detail ---------- */
 .study-head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;

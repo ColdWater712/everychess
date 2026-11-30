@@ -1,11 +1,45 @@
 "use client";
 
-import { Eye, EyeOff, LoaderCircle, Trash2, X } from "lucide-react";
+import { Eye, EyeOff, Link2, LoaderCircle, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api, type SavedGame, type User } from "@/lib/api";
-import type { Level } from "@/lib/accounts";
+import { fetchAccount, type Level, type Site } from "@/lib/accounts";
 import type { Dict, Lang } from "@/lib/i18n";
 import { lightDismiss, useDialog } from "@/lib/useDialog";
+
+export async function syncLinkedAccounts(
+  lichessUsername: string | null | undefined,
+  chesscomUsername: string | null | undefined,
+  maxPerSite = 10,
+): Promise<number> {
+  const targets: { site: Site; username: string }[] = [];
+  if (lichessUsername?.trim()) targets.push({ site: "lichess", username: lichessUsername.trim() });
+  if (chesscomUsername?.trim()) targets.push({ site: "chesscom", username: chesscomUsername.trim() });
+  if (!targets.length) return 0;
+
+  let existingTitles = new Set<string>();
+  try {
+    const saved = await api.games();
+    existingTitles = new Set(saved.map((g) => g.title));
+  } catch {}
+
+  let imported = 0;
+  for (const { site, username } of targets) {
+    try {
+      const info = await fetchAccount(site, username, maxPerSite);
+      for (const g of info.games) {
+        const title = `${g.white} vs ${g.black} (${g.result})`;
+        if (existingTitles.has(title)) continue;
+        try {
+          await api.saveGame({ pgn: g.pgn, title, source: site });
+          existingTitles.add(title);
+          imported++;
+        } catch {}
+      }
+    } catch {}
+  }
+  return imported;
+}
 
 export type AccountMode = "signin" | "signup" | "games";
 
@@ -41,12 +75,26 @@ export function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email") ?? "");
     const password = String(f.get(signup ? "new-password" : "current-password") ?? "");
+    const lichess = signup ? String(f.get("lichess") ?? "").trim() || null : null;
+    const chesscom = signup ? String(f.get("chesscom") ?? "").trim() || null : null;
+    const shouldImport = signup && f.get("import-games") === "on";
     setBusy(true);
     setError(null);
     try {
       const u = signup
-        ? await api.register({ email, password, display_name: String(f.get("name") ?? "").trim(), level, lang })
+        ? await api.register({
+            email,
+            password,
+            display_name: String(f.get("name") ?? "").trim(),
+            level,
+            lang,
+            lichess_username: lichess,
+            chesscom_username: chesscom,
+          })
         : await api.login({ email, password });
+      if (shouldImport && (lichess || chesscom)) {
+        await syncLinkedAccounts(lichess, chesscom, 10);
+      }
       onUser(u);
       onMode("games");
     } catch (err) {
@@ -64,7 +112,7 @@ export function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "
           <label className="field-label" htmlFor="name">
             {a.name}
           </label>
-          <input className="input" id="name" name="name" autoComplete="name" required maxLength={60} enterKeyHint="next" />
+          <input className="input" id="name" name="name" autoComplete="nickname" required maxLength={60} enterKeyHint="next" />
         </div>
       )}
       <div className="stack-tight">
@@ -99,6 +147,32 @@ export function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "
           </p>
         )}
       </div>
+      {signup && (
+        <div className="auth-link-box">
+          <p className="auth-link-title">
+            <Link2 size={14} aria-hidden="true" /> {a.linkAccounts}
+          </p>
+          <p className="field-hint">{a.linkAccountsHint}</p>
+          <div className="auth-link-grid">
+            <div className="stack-tight">
+              <label className="field-label" htmlFor="signup-lichess">
+                {t.profile.lichess}
+              </label>
+              <input className="input" id="signup-lichess" name="lichess" maxLength={40} autoComplete="off" spellCheck={false} placeholder="lichess_user" />
+            </div>
+            <div className="stack-tight">
+              <label className="field-label" htmlFor="signup-chesscom">
+                {t.profile.chesscom}
+              </label>
+              <input className="input" id="signup-chesscom" name="chesscom" maxLength={40} autoComplete="off" spellCheck={false} placeholder="chesscom_user" />
+            </div>
+          </div>
+          <label className="check">
+            <input type="checkbox" name="import-games" defaultChecked />
+            <span>{a.importOnSignup}</span>
+          </label>
+        </div>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}

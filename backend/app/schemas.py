@@ -14,6 +14,8 @@ class RegisterIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=60)
     level: Level = "advanced"
     lang: Lang = "id"
+    lichess_username: str | None = Field(default=None, max_length=40)
+    chesscom_username: str | None = Field(default=None, max_length=40)
 
     @field_validator("display_name")
     @classmethod

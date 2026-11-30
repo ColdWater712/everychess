@@ -165,7 +165,15 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   me: () => call<User>("GET", "/api/auth/me"),
-  register: (b: { email: string; password: string; display_name: string; level: Level; lang: Lang }) => call<User>("POST", "/api/auth/register", b),
+  register: (b: {
+    email: string;
+    password: string;
+    display_name: string;
+    level: Level;
+    lang: Lang;
+    lichess_username?: string | null;
+    chesscom_username?: string | null;
+  }) => call<User>("POST", "/api/auth/register", b),
   login: (b: { email: string; password: string }) => call<User>("POST", "/api/auth/login", b),
   logout: () => call<void>("POST", "/api/auth/logout"),
   updateMe: (b: Partial<Pick<User, "display_name" | "level" | "lang" | "lichess_username" | "chesscom_username">>) =>
@@ -173,7 +181,7 @@ export const api = {
   deleteMe: () => call<void>("DELETE", "/api/auth/me"),
   games: () => call<SavedGame[]>("GET", "/api/games"),
   game: (id: string) => call<SavedGameDetail>("GET", `/api/games/${id}`),
-  saveGame: (b: { pgn: string; source: string }) => call<SavedGameDetail>("POST", "/api/games", b),
+  saveGame: (b: { pgn: string; title?: string; source: string }) => call<SavedGameDetail>("POST", "/api/games", b),
   updateGame: (id: string, b: { pgn?: string; title?: string }) => call<SavedGameDetail>("PATCH", `/api/games/${id}`, b),
   deleteGame: (id: string) => call<void>("DELETE", `/api/games/${id}`),
   requestAnalysis: (gameId: string, depth?: number) => call<ServerAnalysis>("POST", `/api/games/${gameId}/analyses`, depth ? { depth } : {}),

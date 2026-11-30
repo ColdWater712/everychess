@@ -48,6 +48,8 @@ async def register(body: RegisterIn, request: Request, response: Response, db: D
         display_name=body.display_name,
         level=body.level,
         lang=body.lang,
+        lichess_username=(body.lichess_username or "").strip() or None,
+        chesscom_username=(body.chesscom_username or "").strip() or None,
     )
     db.add(user)
     try:
