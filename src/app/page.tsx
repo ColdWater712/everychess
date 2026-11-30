@@ -1,5 +1,5 @@
-import { Analysis } from "@/components/Analysis";
+import { Dashboard } from "@/components/Dashboard";
 
 export default function Home() {
-  return <Analysis />;
+  return <Dashboard />;
 }

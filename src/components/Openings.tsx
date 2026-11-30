@@ -129,7 +129,7 @@ export function Openings() {
     }
     localStorage.setItem("ec:pgn", c.pgn());
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   }
 
   function play(m: { from: string; to: string; promotion?: string }) {

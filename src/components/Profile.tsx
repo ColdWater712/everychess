@@ -186,7 +186,7 @@ export function Profile() {
           adopt(u);
           if (u) setDialog((d) => ({ ...d, open: false }));
         }}
-        onOpenGame={(id) => router.push(`/?game=${id}`)}
+        onOpenGame={(id) => router.push(`/analysis?game=${id}`)}
         gamesVersion={0}
         level={settings.level}
         lang={settings.lang}

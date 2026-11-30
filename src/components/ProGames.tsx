@@ -40,7 +40,7 @@ export function useOpenGame() {
     const g = await api.proGame(id);
     localStorage.setItem("ec:pgn", g.pgn);
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   };
 }
 
@@ -276,7 +276,7 @@ function Landing({ t, lang }: { t: Dict; lang: "id" | "en" }) {
               onOpen={() => {
                 localStorage.setItem("ec:pgn", x.pgn);
                 localStorage.removeItem("ec:saved");
-                router.push("/");
+                router.push("/analysis");
               }}
               t={t}
             />

@@ -173,7 +173,7 @@ export function Puzzles() {
     g.setHeader("FEN", start);
     localStorage.setItem("ec:pgn", g.pgn());
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   }
 
   const board = puzzle ? position(puzzle, Math.min(ply, puzzle.moves.length)) : new Chess();

@@ -171,7 +171,7 @@ export function Analysis() {
     if (!loaded) return;
     const id = new URLSearchParams(window.location.search).get("game");
     if (!id) return;
-    history.replaceState(null, "", "/");
+    history.replaceState(null, "", "/analysis");
     openSavedGame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the restore
   }, [loaded]);

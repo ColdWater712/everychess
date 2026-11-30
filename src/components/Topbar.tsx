@@ -9,9 +9,9 @@ import { useUser } from "@/lib/user";
 export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
 
 const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => string }[] = [
-  { id: "dashboard", href: "/dashboard", icon: LayoutDashboard, label: (t) => t.home.nav },
+  { id: "dashboard", href: "/", icon: LayoutDashboard, label: (t) => t.home.nav },
   { id: "play", href: "/play", icon: Swords, label: (t) => t.play.nav },
-  { id: "analysis", href: "/", icon: Microscope, label: (t) => t.navAnalysis },
+  { id: "analysis", href: "/analysis", icon: Microscope, label: (t) => t.navAnalysis },
   { id: "openings", href: "/openings", icon: BookOpen, label: (t) => t.navOpenings },
   { id: "games", href: "/games", icon: Database, label: (t) => t.navGames },
   { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
@@ -146,7 +146,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
             >
               <PanelLeft size={18} aria-hidden="true" />
             </button>
-            <Link className="brand" href="/dashboard">
+            <Link className="brand" href="/">
               <BrandMark />
               EveryChess
             </Link>

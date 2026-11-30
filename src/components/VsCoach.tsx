@@ -189,7 +189,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
     c.setHeader("Black", game.side === "black" ? t.play.you : name);
     localStorage.setItem("ec:pgn", c.pgn());
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   }
 
   // ---------- setup ----------

@@ -245,7 +245,7 @@ export function Blindfold() {
     c.setHeader("Result", over.result);
     localStorage.setItem("ec:pgn", c.pgn());
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   }
 
   const view = game ? setup.view : "pieces";

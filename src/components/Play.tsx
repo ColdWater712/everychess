@@ -370,7 +370,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
     c.setHeader("Result", game!.result ?? "*");
     localStorage.setItem("ec:pgn", c.pgn());
     localStorage.removeItem("ec:saved");
-    router.push("/");
+    router.push("/analysis");
   }
 
   const verdict =

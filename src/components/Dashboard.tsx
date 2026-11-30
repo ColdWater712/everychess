@@ -176,7 +176,7 @@ export function Dashboard() {
             <Link className="btn btn-primary home-main" href="/play">
               <Swords size={18} aria-hidden="true" /> {h.play}
             </Link>
-            <Link className="home-action" href="/">
+            <Link className="home-action" href="/analysis">
               <SquarePlus size={18} aria-hidden="true" /> {h.analyse}
             </Link>
             <Link className="home-action" href="/puzzles">
@@ -246,7 +246,7 @@ export function Dashboard() {
                 title={h.lastGame}
                 fen={shownLast.fen}
                 action={
-                  <Link className="btn btn-quiet tile-btn" href={`/?game=${shownLast.id}`}>
+                  <Link className="btn btn-quiet tile-btn" href={`/analysis?game=${shownLast.id}`}>
                     {h.review}
                   </Link>
                 }
@@ -264,7 +264,7 @@ export function Dashboard() {
                       {h.openGame}
                     </button>
                   ) : (
-                    <Link className="btn btn-quiet tile-btn" href="/">
+                    <Link className="btn btn-quiet tile-btn" href="/analysis">
                       {h.importGame}
                     </Link>
                   )

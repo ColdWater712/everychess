@@ -73,7 +73,7 @@ export function AccountOverview({ t }: { t: Dict }) {
       await api.logout();
     } catch {}
     setUser(null);
-    router.push("/");
+    router.push("/analysis");
   }
 
   const totalMoves = data && data !== "error" ? CLASSES.reduce((n, c) => n + data.moves.counts[c], 0) : 0;
@@ -140,7 +140,7 @@ export function AccountOverview({ t }: { t: Dict }) {
                   <ul className="pg-list">
                     {data.recent_games.map((g) => (
                       <li key={g.id}>
-                        <Link className="pg-row dash-game" href={`/?game=${g.id}`}>
+                        <Link className="pg-row dash-game" href={`/analysis?game=${g.id}`}>
                           <span className="pg-players">
                             <span className="pg-name">{g.title}</span>
                             <span className="verdict-note">
