@@ -169,6 +169,7 @@ python -m app.progames prune --min-games 2
   - Di papan analisis, coach pilihan (bisa diganti kapan saja) menyarankan langkah beserta alasannya, dan penjelasan langkah memakai suaranya: persona ditambahkan ke prompt AI, dan templatnya memberi saran gaya coach.
   - Halaman Opening dan Panduan opening selalu memakai Dewi (master opening), sedangkan Puzzle memakai Kilat (ahli taktik).
 - **Main lawan coach** (`/play?mode=coach`, tanpa akun): pilih coach, kekuatan (sekitar 1000 sampai penuh), dan warna. Coach bermain dengan gayanya, berkomentar setelah tiap langkah Anda (penilaian langkah, saran gaya, dan langkah terbaik bila langkah Anda kurang tepat), memberi saran bila diminta, dan partainya bisa dibuka di papan analisis.
+- **Akhir partai** (online dan lawan coach): raja yang kalah tumbang, raja pemenang diberi mahkota, lalu papan ditata ulang seperti di turnamen resmi. Semua buah kembali ke petak awal, dan kedua raja ditempatkan di tengah: petak putih bila Putih menang, petak hitam bila Hitam menang, satu di masing-masing bila remis. Setelah itu muncul kartu hasil berisi rating, komentar coach, rangkuman kualitas langkah, Tinjau partai, partai baru, dan main lagi. Menutup kartu menampilkan kembali posisi terakhir.
 - **Premove di partai online:** siapkan satu langkah saat giliran lawan. Langkah itu dimainkan otomatis bila masih legal.
 
 ## Arsitektur

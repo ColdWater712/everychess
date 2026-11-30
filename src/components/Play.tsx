@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "./Board";
 import { Topbar } from "./Topbar";
 import { VsCoach } from "./VsCoach";
+import { GameEnd } from "./GameEnd";
+import { usePrefs } from "@/lib/prefs";
 import { ApiError, api, type OnlineGame, type PlayOptions } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { useSharedSettings } from "@/lib/settings";
@@ -224,6 +226,7 @@ function PlayerRow({ name, rating, delta, ms, active, low, you, t }: { name: str
 
 function LiveGame({ id, t }: { id: string; t: Dict }) {
   const p = t.play;
+  const [prefs] = usePrefs();
   const router = useRouter();
   const [game, setGame] = useState<OnlineGame | null>(null);
   const [received, setReceived] = useState(0);
@@ -386,15 +389,51 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
       <div className="stage stage-solo">
         <div className="board-col">
           <PlayerRow name={game[top].name} rating={game[top].rating} delta={game[top].delta} ms={clock(top)} active={game.running && game.turn === top} low={clock(top) < 10000} you={false} t={t} />
-          <Board
-            fen={chess.fen()}
-            orientation={orientation}
-            lastMove={last}
-            arrows={[]}
-            onMove={onMove}
-            t={t}
-            premove={you && active ? { color: you === "white" ? "w" : "b", queued: premove, onSet: setPremove } : undefined}
-          />
+          <div className="end-host">
+            <Board
+              fen={chess.fen()}
+              orientation={orientation}
+              lastMove={last}
+              arrows={[]}
+              onMove={onMove}
+              t={t}
+              premove={you && active ? { color: you === "white" ? "w" : "b", queued: premove, onSet: setPremove } : undefined}
+            />
+            {game.status === "finished" && game.result && (
+              <GameEnd
+                key={game.id}
+                fen={chess.fen()}
+                orientation={orientation}
+                result={game.result as "1-0" | "0-1" | "1/2-1/2"}
+                checkmate={game.reason === "checkmate"}
+                title={verdict ?? ""}
+                reason={game.reason ? p.reasons[game.reason] ?? game.reason : null}
+                rating={you ? { label: `${t.end.rating} ${p.categories[game.category]}`, value: game[you].rating + (game[you].delta ?? 0), delta: game[you].delta } : null}
+                coach={
+                  you
+                    ? {
+                        id: prefs.coach,
+                        text: game.result === "1/2-1/2" ? t.end.coach.draw : (game.result === "1-0") === (you === "white") ? t.end.coach.win : t.end.coach.loss,
+                      }
+                    : null
+                }
+                actions={
+                  <>
+                    <button type="button" className="btn btn-primary" onClick={analyse}>
+                      <SquareArrowOutUpRight size={16} aria-hidden="true" /> {t.end.review}
+                    </button>
+                    <Link className="btn btn-quiet" href={`/play?tc=${tc}`}>
+                      {t.end.newGame(tc)}
+                    </Link>
+                    <Link className="btn btn-quiet" href="/play">
+                      {p.lobby}
+                    </Link>
+                  </>
+                }
+                t={t}
+              />
+            )}
+          </div>
           <PlayerRow
             name={game[orientation].name}
             rating={game[orientation].rating}

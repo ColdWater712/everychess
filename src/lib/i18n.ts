@@ -118,6 +118,20 @@ const id = {
     haveAccount: "Sudah punya akun?",
     withoutAccount: "Lanjut tanpa akun: atur level di profil",
   },
+  end: {
+    close: "Tutup dan lihat posisi terakhir",
+    showResult: "Lihat hasil",
+    review: "Tinjau partai",
+    rematch: "Main lagi",
+    newGame: (tc: string) => `Baru ${tc}`,
+    rating: "Rating",
+    coach: {
+      win: "Anda melihat peluang menang dan mengambilnya. Mari tinjau partainya bersama.",
+      loss: "Kekalahan adalah guru terbaik. Mari cari momen penentunya bersama.",
+      draw: "Partai yang seimbang. Mari lihat di mana salah satu pihak bisa menekan lebih jauh.",
+    },
+    classes: { best: "Terbaik", excellent: "Sangat baik", good: "Baik", inaccuracy: "Kurang tepat", mistake: "Kesalahan", blunder: "Blunder" } as Record<string, string>,
+  },
   settings: {
     title: "Pengaturan",
     intro: "Tersimpan di browser ini dan langsung berlaku di semua papan.",
@@ -607,6 +621,20 @@ const en: Dict = {
     noAccount: "No account yet?",
     haveAccount: "Already have an account?",
     withoutAccount: "Continue without an account: set your level in the profile",
+  },
+  end: {
+    close: "Close and see the final position",
+    showResult: "Show the result",
+    review: "Game review",
+    rematch: "Play again",
+    newGame: (tc) => `New ${tc}`,
+    rating: "Rating",
+    coach: {
+      win: "You saw a winning chance and took it. Let's look at your game together.",
+      loss: "A loss teaches the most. Let's find the turning point together.",
+      draw: "A balanced game. Let's see where either side could have pushed further.",
+    },
+    classes: { best: "Best", excellent: "Excellent", good: "Good", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder" } as Record<string, string>,
   },
   settings: {
     title: "Settings",

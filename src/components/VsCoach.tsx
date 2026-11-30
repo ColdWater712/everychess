@@ -5,13 +5,14 @@ import { Flag, Lightbulb, LoaderCircle, Play, RotateCcw, SquareArrowOutUpRight }
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
+import { GameEnd } from "./GameEnd";
 import { CoachAvatar, CoachPicker, CoachSelect } from "./CoachPicker";
 import { chooseMove, coachById, coachTip, reasonText, say, type CoachId } from "@/lib/coaches";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import type { Dict, Lang } from "@/lib/i18n";
 import { continuations, loadRepertoire, type Repertoire } from "@/lib/openings";
 import { usePrefs } from "@/lib/prefs";
-import { reviewMove, type PositionEval } from "@/lib/review";
+import { reviewMove, type Classification, type PositionEval } from "@/lib/review";
 import { uciToSan } from "@/lib/tree";
 
 /** Strength: search depth, and how much worse than the best a move may be (cp) on top of the coach's own margin. */
@@ -25,6 +26,8 @@ const STRENGTHS = [
 
 type Side = "white" | "black";
 type Line = { who: "coach" | "you"; text: string };
+type Over = { text: string; result: "1-0" | "0-1" | "1/2-1/2"; reason: string; checkmate: boolean };
+type Game = { side: Side; moves: string[]; lines: Line[]; over: Over | null; marks: Classification[] };
 
 function evalOf(u: EngineUpdate & { bestmove: string | null }): PositionEval {
   const l = u.lines[0];
@@ -37,7 +40,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
   const [prefs, setPrefs] = usePrefs();
   const [strength, setStrength] = useState("1400");
   const [color, setColor] = useState<Side | "random">("white");
-  const [game, setGame] = useState<{ side: Side; moves: string[]; lines: Line[]; over: string | null } | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
   const [thinking, setThinking] = useState(false);
   const [hint, setHint] = useState<Arrow | null>(null);
   const engine = useRef<Engine | null>(null);
@@ -60,9 +63,15 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
     return c;
   }
 
-  function ending(c: Chess, side: Side): string | null {
-    if (c.isCheckmate()) return (c.turn() === "w") === (side === "white") ? t.play.loss : t.play.win;
-    if (c.isDraw() || c.isStalemate()) return t.play.draw;
+  function ending(c: Chess, side: Side): Over | null {
+    if (c.isCheckmate()) {
+      const whiteWon = c.turn() === "b";
+      return { text: whiteWon === (side === "white") ? t.play.win : t.play.loss, result: whiteWon ? "1-0" : "0-1", reason: t.play.reasons.checkmate, checkmate: true };
+    }
+    if (c.isDraw() || c.isStalemate()) {
+      const why = c.isStalemate() ? "stalemate" : c.isInsufficientMaterial() ? "insufficient" : c.isThreefoldRepetition() ? "repetition" : "fifty";
+      return { text: t.play.draw, result: "1/2-1/2", reason: t.play.reasons[why], checkmate: false };
+    }
     return null;
   }
 
@@ -92,7 +101,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
     const next = [...moves, pick.uci];
     const why = reasonText(pick.reason, lang);
     const after = board(next);
-    setGame({ side, moves: next, lines: [...lines, { who: "coach", text: `${k.played(name, san)}${why ? ` (${why})` : ""}` }], over: ending(after, side) });
+    setGame((g) => ({ side, moves: next, lines: [...lines, { who: "coach", text: `${k.played(name, san)}${why ? ` (${why})` : ""}` }], over: ending(after, side), marks: g?.marks ?? [] }));
     setThinking(false);
     // Measure the position the player now faces, for comments on their move
     if (!after.isGameOver()) {
@@ -107,7 +116,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
     const lines: Line[] = [{ who: "coach", text: k.hello(name, say(coach.style, lang)) }];
     beforeEval.current = null;
     setHint(null);
-    setGame({ side, moves: [], lines, over: null });
+    setGame({ side, moves: [], lines, over: null, marks: [] });
     if (side === "black") coachMove([], side, id, lines);
     else {
       engine.current ??= new Engine();
@@ -147,7 +156,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
       const bestSan = before.best && quality !== "good" ? uciToSan(board(game.moves).fen(), before.best) : null;
       const text = `${t.classes[r.classification]}. ${coachTip(coach, quality, lang, moves.length)}${bestSan ? ` ${k.best(bestSan)}` : ""}`;
       lines = [...lines, { who: "coach", text }];
-      setGame({ side: game.side, moves, lines, over: null });
+      setGame({ side: game.side, moves, lines, over: null, marks: [...game.marks, r.classification] });
     }
     coachMove(moves, game.side, id, lines);
   }
@@ -233,7 +242,42 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
             <span className="player-rating">{st.label || t.blindfold.full}</span>
             {thinking && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
           </div>
-          <Board fen={c.fen()} orientation={game.side} lastMove={last} arrows={hint ? [hint] : []} onMove={onMove} t={t} />
+          <div className="end-host">
+            <Board fen={c.fen()} orientation={game.side} lastMove={last} arrows={hint ? [hint] : []} onMove={onMove} t={t} />
+            {game.over && (
+              <GameEnd
+                key={game.moves.length + game.over.result}
+                fen={c.fen()}
+                orientation={game.side}
+                result={game.over.result}
+                checkmate={game.over.checkmate}
+                title={game.over.text}
+                reason={game.over.reason}
+                coach={{
+                  id: coach.id,
+                  text: game.over.result === "1/2-1/2" ? t.end.coach.draw : (game.over.result === "1-0") === (game.side === "white") ? t.end.coach.win : t.end.coach.loss,
+                }}
+                stats={(["best", "excellent", "good", "inaccuracy", "mistake", "blunder"] as const)
+                  .map((cls) => ({ cls, label: t.end.classes[cls], count: game.marks.filter((m) => m === cls).length }))
+                  .filter((x) => x.count > 0)
+                  .slice(0, 3)}
+                actions={
+                  <>
+                    <button type="button" className="btn btn-primary" onClick={analyse}>
+                      <SquareArrowOutUpRight size={16} aria-hidden="true" /> {t.end.review}
+                    </button>
+                    <button type="button" className="btn btn-quiet" onClick={start}>
+                      {t.end.rematch}
+                    </button>
+                    <button type="button" className="btn btn-quiet" onClick={() => setGame(null)}>
+                      {k.newGame}
+                    </button>
+                  </>
+                }
+                t={t}
+              />
+            )}
+          </div>
           <div className="play-player">
             <span className="player-name">{t.play.you}</span>
           </div>
@@ -253,7 +297,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
           {thinking && <p className="verdict-note">{k.thinking(name)}</p>}
           {game.over ? (
             <div className="bf-actions">
-              <p className="bf-status">{game.over}</p>
+              <p className="bf-status">{game.over.text}</p>
               <button type="button" className="btn btn-primary" onClick={analyse}>
                 <SquareArrowOutUpRight size={16} aria-hidden="true" /> {t.play.analyse}
               </button>
@@ -266,7 +310,11 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
               <button type="button" className="btn btn-quiet btn-sm" onClick={askHint} disabled={thinking}>
                 <Lightbulb size={14} aria-hidden="true" /> {k.hint}
               </button>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => setGame({ ...game, over: `${t.play.loss} (${t.play.reasons.resign})` })}>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={() => setGame({ ...game, over: { text: t.play.loss, result: game.side === "white" ? "0-1" : "1-0", reason: t.play.reasons.resign, checkmate: false } })}
+              >
                 <Flag size={14} aria-hidden="true" /> {k.resign}
               </button>
             </div>
