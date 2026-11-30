@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, FolderOpen, LogIn, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountDialog, type AccountMode } from "./AccountDialog";
@@ -9,6 +10,7 @@ import { ApiError, api, type User } from "@/lib/api";
 import type { Level } from "@/lib/accounts";
 import { DICTS } from "@/lib/i18n";
 import { useSharedSettings } from "@/lib/settings";
+import { setUser as shareUser } from "@/lib/user";
 
 const LEVELS: Level[] = ["beginner", "advanced", "master"];
 
@@ -27,6 +29,7 @@ export function Profile() {
 
   function adopt(u: User | null) {
     setUser(u);
+    shareUser(u);
     if (u) {
       setForm({ display_name: u.display_name, lichess_username: u.lichess_username ?? "", chesscom_username: u.chesscom_username ?? "" });
       update({ level: u.level, lang: u.lang });
@@ -119,12 +122,12 @@ export function Profile() {
               <p className="verdict-note">{p.signedOut}</p>
               <p className="verdict-note">{t.account.why}</p>
               <div className="bf-row">
-                <button type="button" className="btn btn-primary" onClick={() => setDialog({ open: true, mode: "signin" })}>
+                <Link className="btn btn-primary" href="/login?next=/profile">
                   <LogIn size={16} aria-hidden="true" /> {t.account.signIn}
-                </button>
-                <button type="button" className="btn btn-quiet" onClick={() => setDialog({ open: true, mode: "signup" })}>
+                </Link>
+                <Link className="btn btn-quiet" href="/register?next=/profile">
                   <UserPlus size={16} aria-hidden="true" /> {t.account.signUp}
-                </button>
+                </Link>
               </div>
             </>
           )}

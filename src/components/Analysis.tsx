@@ -12,6 +12,7 @@ import { ImportDialog } from "./ImportDialog";
 import { MoveList } from "./MoveList";
 import { Review } from "./Review";
 import { Topbar } from "./Topbar";
+import { setUser as shareUser } from "@/lib/user";
 import Link from "next/link";
 import { identify, loadRepertoire, type Repertoire } from "@/lib/openings";
 import { Engine, type EngineUpdate } from "@/lib/engine";
@@ -715,6 +716,7 @@ export function Analysis() {
         user={user}
         onUser={(u) => {
           setUser(u);
+          shareUser(u);
           if (u) setSettings((s) => ({ ...s, level: u.level, lang: u.lang }));
           else setSaved(null);
         }}

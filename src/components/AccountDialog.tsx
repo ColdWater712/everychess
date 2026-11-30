@@ -29,7 +29,7 @@ function errorText(t: Dict, e: unknown) {
   return t.account.errors[code] ?? t.account.errors.error;
 }
 
-function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "onUser" | "onMode" | "level" | "lang" | "t"> & { mode: "signin" | "signup" }) {
+export function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "onUser" | "onMode" | "level" | "lang" | "t"> & { mode: "signin" | "signup" }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

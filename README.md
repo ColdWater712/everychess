@@ -120,6 +120,18 @@ python -m app.progames prune --min-games 2
   - Novelty terbaru: langkah baru di posisi yang sudah ada di database, dideteksi saat impor mulai langkah ke-8. Papan mini menampilkan posisi sebelum novelty.
   - Partai terbaru.
 
+## Fitur tahap 4f: dashboard, halaman masuk, dan halaman daftar
+
+- **Masuk** (`/login`) dan **Daftar** (`/register`) adalah halaman tersendiri, memakai formulir yang sama dengan dialog di papan analisis. `?next=/path` membawa pengguna kembali ke halaman asal, dan hanya alamat di situs ini yang diterima. Pengguna yang sudah masuk langsung diteruskan.
+- Tombol akun di kanan atas mengikuti status masuk. Bila belum masuk, isinya "Masuk". Bila sudah masuk, isinya nama pengguna dan menuju dashboard.
+- **Dashboard** (`/dashboard`, satu panggilan `GET /api/me/dashboard`) berisi:
+  - Jumlah partai tersimpan dan yang sudah dianalisis.
+  - Akurasi langkah Anda dan penilaian langkahnya. Warna yang Anda mainkan dikenali dari nama Lichess, Chess.com, atau nama tampilan.
+  - Rating puzzle beserta grafik riwayatnya.
+  - Pemakaian penjelasan AI hari ini.
+  - Partai terakhir dan tautan untuk lanjut berlatih.
+  - Tombol keluar dan tautan ke pengaturan profil.
+
 ## Arsitektur
 
 ```
@@ -193,6 +205,8 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `src/components/ProGames.tsx` | Halaman partai, panel partai master, daftar partai |
 | `backend/app/progames.py`, `backend/app/routers/progames.py` | Importer PGN, pohon opening, dan API partai |
 | `src/components/OpeningGuide.tsx`, `backend/app/opening_guide.py` | Panduan opening: layar, fakta, dan penulis |
+| `src/components/Dashboard.tsx`, `backend/app/routers/dashboard.py` | Dashboard |
+| `src/components/AuthPage.tsx`, `src/lib/user.ts` | Halaman masuk/daftar dan status masuk bersama |
 | `src/components/Profile.tsx` | Profil dan pengaturan |
 | `src/components/MiniBoard.tsx` | Papan mini statis untuk kartu partai |
 | `src/components/Blindfold.tsx` | Latihan blindfold melawan engine |

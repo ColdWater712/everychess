@@ -14,6 +14,18 @@ export type User = {
   puzzle_rating: number;
 };
 
+export type Dashboard = {
+  display_name: string;
+  level: Level;
+  games: number;
+  analysed: number;
+  recent_games: { id: string; title: string; white: string | null; black: string | null; result: string | null; ply_count: number; updated_at: string; analysis_status: string | null; my_side: "white" | "black" | null; my_accuracy: number | null }[];
+  moves: { games: number; accuracy: number | null; counts: Record<"best" | "excellent" | "good" | "inaccuracy" | "mistake" | "blunder", number> };
+  puzzles: { rating: number; best: number; attempts: number; solved: number; last_30_days: number; history: { at: string; rating: number }[] };
+  explanations_today: number;
+  explanation_quota: number;
+};
+
 export type ExplorerData = { white: number; draws: number; black: number; moves: { uci: string; san: string; white: number; draws: number; black: number }[] };
 export type ProGame = {
   id: number;
@@ -141,6 +153,7 @@ export const api = {
   analysis: (id: string) => call<ServerAnalysis>("GET", `/api/analyses/${id}`),
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
+  dashboard: () => call<Dashboard>("GET", "/api/me/dashboard"),
   explorer: (fen: string) => call<ExplorerData>("GET", `/api/explorer?fen=${encodeURIComponent(fen)}`),
   famousGames: (lang: Lang) => call<FamousGame[]>("GET", `/api/pro-games/famous?lang=${lang}`),
   proGames: (q: { opening?: string; player?: string; event?: string; year_from?: number; year_to?: number; limit?: number; offset?: number; sort?: "strength" | "recent" | "novelty"; boards?: boolean }) => {

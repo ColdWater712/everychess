@@ -1,11 +1,12 @@
 "use client";
 
-import { Menu, UserRound } from "lucide-react";
+import { LogIn, Menu, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Dict, Lang } from "@/lib/i18n";
+import { useUser } from "@/lib/user";
 
-export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile";
+export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth";
 
 const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
   { id: "analysis", href: "/", label: (t) => t.navAnalysis },
@@ -27,6 +28,7 @@ type Props = {
 };
 
 export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }: Props) {
+  const { status, user } = useUser();
   const header = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -105,10 +107,30 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
             ))}
           </fieldset>
           {children}
-          <Link className="btn btn-quiet profile-link" href="/profile" aria-label={t.profile.title} title={t.profile.title} aria-current={current === "profile" ? "page" : undefined}>
-            <UserRound size={16} aria-hidden="true" />
-            <span className="profile-link-label">{t.profile.title}</span>
-          </Link>
+          {user ? (
+            <Link
+              className="btn btn-quiet profile-link"
+              href="/dashboard"
+              aria-label={`${t.dashboard.title}: ${user.display_name}`}
+              title={t.dashboard.title}
+              aria-current={current === "dashboard" ? "page" : undefined}
+            >
+              <UserRound size={16} aria-hidden="true" />
+              <span className="profile-link-label">{user.display_name}</span>
+            </Link>
+          ) : (
+            <Link
+              className="btn btn-quiet profile-link"
+              href="/login"
+              aria-label={t.account.signIn}
+              title={t.account.signIn}
+              aria-current={current === "auth" ? "page" : undefined}
+              data-pending={status === "loading" || undefined}
+            >
+              <LogIn size={16} aria-hidden="true" />
+              <span className="profile-link-label">{t.account.signIn}</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>
