@@ -1,7 +1,7 @@
 """Evaluation set for facts and explanations.
 
     python -m eval.run                 # facts only: checks the expected motifs are detected
-    python -m eval.run --explain       # also asks the explainer (needs EC_ANTHROPIC_API_KEY; costs money)
+    python -m eval.run --explain       # also asks the explainer (needs EC_GEMINI_API_KEY or EC_ANTHROPIC_API_KEY)
 
 Needs Stockfish (inside Docker: `docker compose run --rm worker python -m eval.run`).
 Writes eval/report.jsonl with the facts, the explanation and an empty `rating` field for a
@@ -46,7 +46,7 @@ async def main(with_explain: bool, depth: int, lang: str, level: str) -> int:
     s = get_settings()
     llm = get_llm() if with_explain else None
     if with_explain and llm is None:
-        print("EC_ANTHROPIC_API_KEY is not set: explanations will be templates.")
+        print("No EC_GEMINI_API_KEY or EC_ANTHROPIC_API_KEY: explanations will be templates.")
     _, engine = await chess.engine.popen_uci(s.stockfish_path)
     items = [json.loads(line) for line in (HERE / "positions.jsonl").read_text(encoding="utf8").splitlines() if line.strip()]
     passed = 0

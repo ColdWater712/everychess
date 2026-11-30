@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     max_games_per_user: int = 500
     max_pgn_chars: int = 100_000
     # Explanations (stage 3). Without a key, the API answers with template explanations.
+    # auto: Gemini when its key is set, else Claude when its key is set, else templates.
+    explainer_provider: str = "auto"  # auto | gemini | claude | template
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.6-flash"
+    gemini_thinking: str = "low"  # minimal | low | medium | high
     anthropic_api_key: str | None = None
     explainer_model: str = "claude-opus-5-5"
     explainer_effort: str = "medium"

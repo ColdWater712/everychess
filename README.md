@@ -26,11 +26,19 @@ Analisis partai catur dengan Stockfish, langsung di browser. Tahap 1 dari rencan
 Tombol **Jelaskan langkah ini** muncul di bawah penilaian langkah setelah partai dianalisis di server.
 
 1. **Fakta dari kode** (`backend/app/facts.py`): worker mendeteksi garpu, ikatan, skak tersingkap, mat (termasuk mat baris belakang), mat yang terlewat atau dibiarkan, bidak tergantung, perubahan materi di lanjutan engine, bidak dobel/terisolasi, dan hilangnya hak rokade. Untuk langkah yang lemah, worker juga mencari ancaman lawan dengan menganalisis posisi seolah giliran dilewati.
-2. **Penjelasan oleh Claude** (`backend/app/explainer.py`): model hanya menerima fakta itu dan menjawab dalam JSON (ringkasan, penjelasan, langkah lebih baik, pelajaran) sesuai bahasa dan level.
+2. **Penjelasan oleh AI** (`backend/app/explainer.py`, Gemini atau Claude): model hanya menerima fakta itu dan menjawab dalam JSON (ringkasan, penjelasan, langkah lebih baik, pelajaran) sesuai bahasa dan level.
 3. **Verifikasi**: setiap langkah dan petak yang disebut harus ada di fakta, `better_move` harus langkah pertama engine, dan motif yang disebut (misalnya "garpu") harus terdeteksi. Gagal sekali: diminta ulang dengan alasan penolakan. Gagal dua kali: penjelasan templat dari fakta.
 4. **Cache** per posisi, langkah, bahasa, level, versi engine, versi prompt, dan model, dipakai bersama semua pengguna. Ada kuota harian per akun dan tombol suka/tidak suka untuk menilai penjelasan.
 
-Tanpa `EC_ANTHROPIC_API_KEY`, semua penjelasan memakai templat. Model bawaan `claude-opus-5-5` dengan effort `medium`; bisa diganti lewat `EC_EXPLAINER_MODEL` dan `EC_EXPLAINER_EFFORT`.
+Penyedia AI dipilih lewat `EC_EXPLAINER_PROVIDER` (bawaan `auto`):
+
+| Penyedia | Kunci | Biaya | Catatan |
+| --- | --- | --- | --- |
+| Gemini | `EC_GEMINI_API_KEY` dari [Google AI Studio](https://aistudio.google.com/apikey) | Gratis | Model bawaan `gemini-3.6-flash`, thinking `low` (`EC_GEMINI_MODEL`, `EC_GEMINI_THINKING`). Di tier gratis Google memakai isi permintaan untuk memperbaiki produknya; yang dikirim hanya fakta langkah (FEN, langkah, motif), bukan data akun. |
+| Claude | `EC_ANTHROPIC_API_KEY` | Berbayar | Model bawaan `claude-opus-5-5`, effort `medium` (`EC_EXPLAINER_MODEL`, `EC_EXPLAINER_EFFORT`). |
+| Templat | tidak perlu | Gratis | Dipakai bila tidak ada kunci. |
+
+Dengan `auto`, Gemini dipakai bila kuncinya ada, lalu Claude, lalu templat. Bila AI gagal (kuota gratis habis, server sibuk, jawaban ditolak verifikasi), pengguna langsung mendapat templat dan hasil templat itu tidak di-cache, jadi permintaan berikutnya mencoba AI lagi.
 
 Set evaluasi ada di `backend/eval/` (8 posisi awal; target DPPL 200 posisi yang dinilai pemain kuat):
 
@@ -100,7 +108,7 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `backend/alembic/` | Migrasi database |
 | `backend/app/facts.py` | Detektor motif dan fakta per langkah |
 | `backend/app/explainer.py` | Prompt, verifikasi, dan templat penjelasan |
-| `backend/app/llm.py` | Klien Claude |
+| `backend/app/llm.py` | Klien Gemini dan Claude |
 | `backend/eval/` | Set evaluasi |
 | `src/components/Explain.tsx` | Panel penjelasan |
 

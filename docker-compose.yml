@@ -22,7 +22,8 @@ services:
     build: ./backend
     environment:
       EC_DATABASE_URL: postgresql+asyncpg://everychess:everychess@db:5432/everychess
-      # Optional: set in your shell to turn on AI explanations; without it they are templates
+      # Optional: set in your shell to turn on AI explanations; without a key they are templates
+      EC_GEMINI_API_KEY: ${EC_GEMINI_API_KEY:-}
       EC_ANTHROPIC_API_KEY: ${EC_ANTHROPIC_API_KEY:-}
     ports:
       - "127.0.0.1:8000:8000"
