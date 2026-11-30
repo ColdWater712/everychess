@@ -6,12 +6,11 @@ import {
   Database,
   EyeOff,
   Globe,
-  LayoutDashboard,
+  Home,
   LogIn,
   Menu,
   Microscope,
   Moon,
-  PanelLeft,
   Puzzle,
   Search,
   Settings,
@@ -37,7 +36,7 @@ type NavGroup = { key: string; heading?: (t: Dict) => string; items: NavItem[] }
 const NAV_GROUPS: NavGroup[] = [
   {
     key: "home",
-    items: [{ id: "dashboard", href: "/", icon: LayoutDashboard, label: (t) => t.home.nav }],
+    items: [{ id: "dashboard", href: "/", icon: Home, label: (t) => t.home.nav }],
   },
   {
     key: "play",
@@ -270,8 +269,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
               title={expanded ? t.navHide : t.navShow}
               onClick={onToggle}
             >
-              <PanelLeft size={18} className="sidenav-icon-desktop" aria-hidden="true" />
-              <Menu size={20} className="sidenav-icon-mobile" aria-hidden="true" />
+              <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>
             <Link className="brand" href="/">
               <BrandMark />
@@ -477,7 +475,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
 
       <nav className="mobile-nav" aria-label={t.navMenu}>
         <Link href="/" className="mobile-nav-item" aria-current={current === "dashboard" ? "page" : undefined}>
-          <LayoutDashboard size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Home size={20} strokeWidth={1.75} aria-hidden="true" />
           <span>{t.home.nav}</span>
         </Link>
         <Link href="/play" className="mobile-nav-item" aria-current={current === "play" ? "page" : undefined}>

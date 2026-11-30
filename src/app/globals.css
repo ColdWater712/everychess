@@ -1149,6 +1149,13 @@ a.btn { text-decoration: none; }
 /* ---------- Side navigation ---------- */
 :root { --sidenav-w: 240px; --sidenav-offset: 0px; }
 .topbar-start { display: flex; align-items: center; gap: 10px; }
+.sidenav-toggle {
+  width: 38px; height: 38px; border-radius: var(--r-md);
+  background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text);
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.sidenav-toggle:hover { background: var(--surface-3); }
+.sidenav-toggle:active { transform: translateY(1px); }
 .sidenav-sheet { display: flex; flex-direction: column; gap: 0; height: 100%; padding: 16px 12px; }
 .sidenav-head { display: none; align-items: center; justify-content: space-between; padding: 0 4px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .sidenav-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -1170,7 +1177,6 @@ a.btn { text-decoration: none; }
 
 /* Wide screens: a sidebar beside the page, hidden with the toggle and remembered */
 @media (min-width: 1080px) {
-  .sidenav-icon-mobile { display: none; }
   html:not([data-sidebar="closed"]) { --sidenav-offset: var(--sidenav-w); }
   html:not([data-sidebar="closed"]) body { padding-left: var(--sidenav-w); }
   .sidenav {
@@ -1183,11 +1189,6 @@ a.btn { text-decoration: none; }
 
 /* Narrow screens: clear hamburger toggle, slide-over drawer, and bottom nav bar */
 @media (max-width: 1079.98px) {
-  .sidenav-icon-desktop { display: none; }
-  .sidenav-toggle {
-    width: 40px; height: 40px; border-radius: var(--r-md);
-    background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text);
-  }
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .sidenav:not(:is(:popover-open, .\:popover-open)) { display: none; }
   .sidenav:is(:popover-open, .\:popover-open) {

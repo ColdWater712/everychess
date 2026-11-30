@@ -135,8 +135,8 @@ const id = {
     moves: "Langkah",
   },
   home: {
-    nav: "Dashboard",
-    title: "Dashboard",
+    nav: "Home",
+    title: "Home",
     greet: { morning: "Selamat pagi", noon: "Selamat siang", afternoon: "Selamat sore", night: "Selamat malam" } as Record<string, string>,
     welcome: "Selamat datang di EveryChess",
     welcomeNote: "Masuk untuk menyimpan partai, bermain online, dan melihat perkembangan Anda.",
@@ -721,8 +721,8 @@ const en: Dict = {
     moves: "Moves",
   },
   home: {
-    nav: "Dashboard",
-    title: "Dashboard",
+    nav: "Home",
+    title: "Home",
     greet: { morning: "Good morning", noon: "Good afternoon", afternoon: "Good afternoon", night: "Good evening" } as Record<string, string>,
     welcome: "Welcome to EveryChess",
     welcomeNote: "Sign in to save games, play online and follow your progress.",
