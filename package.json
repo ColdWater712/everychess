@@ -3,16 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "postinstall": "node scripts/copy-stockfish.mjs",
-    "predev": "node scripts/copy-stockfish.mjs",
+    "postinstall": "node scripts/copy-stockfish.mjs && node scripts/build-openings.mjs",
+    "predev": "node scripts/copy-stockfish.mjs && node scripts/build-openings.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-stockfish.mjs",
+    "prebuild": "node scripts/copy-stockfish.mjs && node scripts/build-openings.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@oddbird/popover-polyfill": "^0.7.3",
     "chess.js": "^1.4.0",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",

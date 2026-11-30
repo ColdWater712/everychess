@@ -42,6 +42,8 @@ next-env.d.ts
 
 # stockfish engine copied from node_modules on install
 /public/stockfish/
+# opening data built from backend/data
+/public/data/
 
 # impeccable runtime folders
 .impeccable/review/

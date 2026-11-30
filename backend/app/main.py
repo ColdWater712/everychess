@@ -5,7 +5,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .routers import auth, explanations, games
+from .routers import auth, explanations, games, openings
 
 app = FastAPI(title="EveryChess API", version="0.2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -36,6 +36,7 @@ async def json_only_writes(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(games.router)
 app.include_router(explanations.router)
+app.include_router(openings.router)
 
 
 @app.get("/api/health")

@@ -26,10 +26,12 @@ Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the
 - Segmented controls for level and language are radio groups.
 - Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
 - Dialog: native `<dialog>` with light dismiss.
+- Top navigation: one list of links; inline when the whole row fits, otherwise a popover under a Menu button (measured, no fixed breakpoint). The current page carries `aria-current` and an underline.
+- Generic side panel `.panel` with a small `.panel-label` heading; rows (`.opening-row`) are full-width buttons with a surface-2 hover. ECO codes sit in a mono `.eco-chip`.
 
 ## Layout
 
-Board column on the left with a vertical eval bar, side column (engine, verdict, move list) on the right, game review under the board. Under 1080px everything stacks; under 720px the eval bar turns horizontal above the board.
+Board column on the left with a vertical eval bar, side column (engine, verdict, move list) on the right, game review under the board. The openings screen reuses this grid: search, position, explanation and continuations in the side column, the family index under the board. Under 1080px everything stacks; under 720px the eval bar turns horizontal above the board.
 
 ## Motion
 

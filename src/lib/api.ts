@@ -114,4 +114,19 @@ export const api = {
   analysis: (id: string) => call<ServerAnalysis>("GET", `/api/analyses/${id}`),
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
+  openingExplanation: (slug: string, lang: Lang, level: Level) =>
+    call<OpeningExplanation>("GET", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
+  generateOpeningExplanation: (slug: string, lang: Lang, level: Level) =>
+    call<OpeningExplanation>("POST", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
+};
+
+export type OpeningExplanation = {
+  key: string;
+  summary: string;
+  explanation: string;
+  lesson: string;
+  source: "ai" | "template";
+  model: string | null;
+  engine: { verdict: string; best_line: string[]; depth: number } | null;
+  can_generate: boolean;
 };

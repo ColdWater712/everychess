@@ -15,6 +15,7 @@ COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
 COPY eval ./eval
+COPY data ./data
 
 RUN useradd --create-home --uid 10001 everychess
 USER everychess

@@ -47,6 +47,25 @@ docker compose run --rm --no-deps -v ./backend/eval:/app/eval worker python -m e
 docker compose run --rm --no-deps -v ./backend/eval:/app/eval worker python -m eval.run --explain  # + penjelasan (berbayar)
 ```
 
+## Fitur tahap 4a: repertoire opening
+
+Halaman **Opening** (`/openings`) memuat semua 3.865 variasi bernama dari [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0), dari A00 sampai E99, dalam 149 keluarga.
+
+- Mainkan langkah di papan atau cari nama atau kode ECO. Layar menampilkan nama variasi, jalur dari keluarga ke variasi, lanjutan bernama berikutnya, dan evaluasi Stockfish di posisi akhirnya.
+- Tiap variasi punya penjelasan dengan alur yang sama seperti penjelasan langkah. Fakta diambil kode: langkah pembeda dari variasi induk, cabang lanjutan, gambit dan materi, struktur bidak, rokade, serta penilaian dan lanjutan Stockfish. AI hanya merangkai ulang fakta itu, lalu diverifikasi. Langkah dan petak yang disebut harus ada di fakta, dan tahun atau statistik yang dikarang ditolak. Tanpa AI, semua variasi tetap punya penjelasan templat.
+- Papan analisis menampilkan nama opening dari posisi yang sedang dilihat, dengan tautan ke repertoire.
+
+Data disiapkan sekali dan di-commit, jadi server tidak butuh Stockfish untuk menyajikannya:
+
+```bash
+cd backend
+python -m app.openings build                                   # TSV -> data/openings.json
+docker compose run --rm --no-deps --user root -v ./backend/data:/app/data worker python -m app.openings analyse --depth 20
+docker compose run --rm --no-deps worker python -m app.openings explain --lang id --lang en --limit 400 --rpm 8
+```
+
+`explain` mengisi cache penjelasan AI untuk semua variasi dan bisa dilanjutkan kapan saja. Variasi yang sudah punya penjelasan dilewati. `--limit` membatasi jumlah panggilan per hari supaya tetap di dalam kuota gratis Gemini. Untuk 2 bahasa × 3.865 variasi dibutuhkan sekitar 7.700 panggilan, jadi beberapa hari dengan kuota gratis. Selama itu, variasi yang belum diproses tetap memakai templat. Pengguna yang masuk juga bisa meminta penjelasan AI untuk satu variasi dari halamannya.
+
 ## Arsitektur
 
 ```
@@ -111,6 +130,11 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `backend/app/llm.py` | Klien Gemini dan Claude |
 | `backend/eval/` | Set evaluasi |
 | `src/components/Explain.tsx` | Panel penjelasan |
+| `src/components/Openings.tsx`, `src/lib/openings.ts` | Layar dan data repertoire opening |
+| `src/components/Topbar.tsx`, `src/lib/settings.ts` | Navigasi dan pengaturan level/bahasa bersama |
+| `backend/app/openings.py`, `backend/app/opening_explainer.py` | Data opening, analisis, dan penjelasan per variasi |
+| `backend/data/` | Data opening (CC0) dan evaluasi Stockfish yang di-commit |
+| `scripts/build-openings.mjs` | Menyalin data opening ke `public/data` saat dev/build |
 
 Ambang klasifikasi langkah masih nilai awal dan perlu dikalibrasi.
 

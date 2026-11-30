@@ -11,6 +11,9 @@ import { Explain } from "./Explain";
 import { ImportDialog } from "./ImportDialog";
 import { MoveList } from "./MoveList";
 import { Review } from "./Review";
+import { Topbar } from "./Topbar";
+import Link from "next/link";
+import { identify, loadRepertoire, type Repertoire } from "@/lib/openings";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import { DICTS, type Lang } from "@/lib/i18n";
 import { ApiError, api, type MoveExplanation, type ServerAnalysis, type User } from "@/lib/api";
@@ -431,6 +434,19 @@ export function Analysis() {
     }
   }
 
+  // Name of the opening reached by the shown position (only for games from the starting position)
+  const [rep, setRep] = useState<Repertoire | null>(null);
+  useEffect(() => {
+    loadRepertoire().then(setRep, () => {});
+  }, []);
+  const openingHere = useMemo(() => {
+    if (!rep || tree.headers.FEN) return null;
+    const san = pathTo(tree, currentId)
+      .map((n) => n.san)
+      .filter((x): x is string => !!x);
+    return identify(rep, san)?.opening ?? null;
+  }, [rep, tree, currentId]);
+
   const stale = review.key !== "" && review.key !== lineKey;
   const reviewsShown = stale ? {} : review.reviews;
 
@@ -487,58 +503,25 @@ export function Analysis() {
 
   return (
     <>
-      <header className="topbar">
-        <a className="skip" href="#board">
-          {t.skip}
-        </a>
-        <span className="brand">
-          <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="0" y="0" width="8" height="8" />
-            <rect x="8" y="8" width="8" height="8" />
-            <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
-          </svg>
-          EveryChess
-        </span>
-        <nav className="topnav" aria-label="EveryChess">
-          <a href="#board" aria-current="page">
-            {t.navAnalysis}
-          </a>
-        </nav>
-        <div className="topbar-controls">
-          <fieldset className="segmented" aria-label={t.level}>
-            <legend className="sr-only">{t.level}</legend>
-            {(["beginner", "advanced", "master"] as const).map((l) => (
-              <label key={l} title={t.levelHint[l]}>
-                <input
-                  type="radio"
-                  name="level"
-                  value={l}
-                  checked={settings.level === l}
-                  onChange={() => setSettings({ ...settings, level: l })}
-                />
-                <span>{t.levels[l]}</span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="segmented segmented-lang" aria-label={t.language}>
-            <legend className="sr-only">{t.language}</legend>
-            {(["id", "en"] as const).map((l) => (
-              <label key={l}>
-                <input type="radio" name="lang" value={l} checked={settings.lang === l} onChange={() => setSettings({ ...settings, lang: l })} />
-                <span lang={l}>{l.toUpperCase()}</span>
-              </label>
-            ))}
-          </fieldset>
-          <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
-            <Upload size={16} aria-hidden="true" />
-            {t.importGame}
-          </button>
-          <button type="button" className="btn btn-quiet account-btn" onClick={() => openAccount(user ? "games" : "signin")}>
-            <UserRound size={16} aria-hidden="true" />
-            <span className="account-btn-label">{user ? user.display_name : t.account.signIn}</span>
-          </button>
-        </div>
-      </header>
+      <Topbar
+        t={t}
+        current="analysis"
+        lang={settings.lang}
+        level={settings.level}
+        onLang={(l) => setSettings({ ...settings, lang: l })}
+        onLevel={(l) => setSettings({ ...settings, level: l })}
+        skipTo="#board"
+        skipLabel={t.skip}
+      >
+        <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
+          <Upload size={16} aria-hidden="true" />
+          {t.importGame}
+        </button>
+        <button type="button" className="btn btn-quiet account-btn" onClick={() => openAccount(user ? "games" : "signin")}>
+          <UserRound size={16} aria-hidden="true" />
+          <span className="account-btn-label">{user ? user.display_name : t.account.signIn}</span>
+        </button>
+      </Topbar>
 
       <main className="workspace" id="board" tabIndex={-1}>
         <div className="stage">
@@ -639,6 +622,12 @@ export function Analysis() {
           )}
 
           <section className="movelist" aria-label={t.moves}>
+            {openingHere && (
+              <Link className="opening-tag" href={`/openings?o=${openingHere.slug}`}>
+                <span className="eco-chip">{openingHere.eco}</span>
+                <span className="opening-tag-name">{openingHere.name}</span>
+              </Link>
+            )}
             <MoveList tree={tree} currentId={currentId} reviews={reviewsShown} onSelect={setCurrentId} t={t} />
             {!onMain && (
               <div className="var-tools" role="group" aria-label={t.variationTools}>
