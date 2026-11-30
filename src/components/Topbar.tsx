@@ -8,6 +8,7 @@ import {
   Globe,
   LayoutDashboard,
   LogIn,
+  Menu,
   Microscope,
   Moon,
   PanelLeft,
@@ -269,7 +270,8 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
               title={expanded ? t.navHide : t.navShow}
               onClick={onToggle}
             >
-              <PanelLeft size={18} aria-hidden="true" />
+              <PanelLeft size={18} className="sidenav-icon-desktop" aria-hidden="true" />
+              <Menu size={20} className="sidenav-icon-mobile" aria-hidden="true" />
             </button>
             <Link className="brand" href="/">
               <BrandMark />
@@ -447,7 +449,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
                   {group.items.map(({ id, href, icon: Icon, label }) => (
                     <li key={id}>
                       <Link href={href} aria-current={id === current ? "page" : undefined} onClick={() => closeDrawer(false)}>
-                        <Icon size={18} aria-hidden="true" />
+                        <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
                         <span>{label(t)}</span>
                       </Link>
                     </li>
@@ -459,18 +461,46 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
           <ul className="sidenav-list sidenav-foot">
             <li>
               <Link href="/settings" aria-current={current === "settings" ? "page" : undefined} onClick={() => closeDrawer(false)}>
-                <Settings size={18} aria-hidden="true" />
+                <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span>{t.settings.title}</span>
               </Link>
             </li>
             <li>
               <Link href={user ? "/profile" : "/login"} aria-current={current === "profile" ? "page" : undefined} onClick={() => closeDrawer(false)}>
-                <UserRound size={18} aria-hidden="true" />
+                <UserRound size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span>{user ? user.display_name : t.account.signIn}</span>
               </Link>
             </li>
           </ul>
         </div>
+      </nav>
+
+      <nav className="mobile-nav" aria-label={t.navMenu}>
+        <Link href="/" className="mobile-nav-item" aria-current={current === "dashboard" ? "page" : undefined}>
+          <LayoutDashboard size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t.home.nav}</span>
+        </Link>
+        <Link href="/play" className="mobile-nav-item" aria-current={current === "play" ? "page" : undefined}>
+          <Swords size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t.play.nav}</span>
+        </Link>
+        <Link href="/analysis" className="mobile-nav-item" aria-current={current === "analysis" ? "page" : undefined}>
+          <Microscope size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t.navAnalysis}</span>
+        </Link>
+        <Link href="/study" className="mobile-nav-item" aria-current={current === "study" ? "page" : undefined}>
+          <BookMarked size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t.navStudy}</span>
+        </Link>
+        <button
+          type="button"
+          className="mobile-nav-item"
+          data-active={expanded || current === "openings" || current === "games" || current === "puzzles" || current === "blindfold" || current === "settings" || current === "profile" || undefined}
+          onClick={() => (nav.current?.hasAttribute("aria-modal") ? closeDrawer() : openDrawer())}
+        >
+          <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t.navMenu}</span>
+        </button>
       </nav>
     </>
   );
