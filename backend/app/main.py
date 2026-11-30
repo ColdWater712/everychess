@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .routers import auth, dashboard, explanations, games, news, openings, play, progames, puzzles
+from .routers import auth, dashboard, explanations, games, news, openings, play, progames, puzzles, studies
 from .worker import run_embedded_worker
 
 
@@ -70,6 +70,7 @@ app.include_router(progames.router)
 app.include_router(dashboard.router)
 app.include_router(news.router)
 app.include_router(play.router)
+app.include_router(studies.router)
 
 
 @app.get("/api/health")

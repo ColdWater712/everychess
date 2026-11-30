@@ -282,3 +282,50 @@ class OnlineGame(Base):
     version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now(), index=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Study(Base):
+    """A user-created chess study repository (public or private) containing ordered chapters."""
+
+    __tablename__ = "studies"
+    __table_args__ = (Index("ix_studies_visibility_updated", "visibility", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    visibility: Mapped[str] = mapped_column(String(10), default="public", server_default="public")  # public | private
+    tag: Mapped[str] = mapped_column(String(32), default="general", server_default="general")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now(), index=True)
+
+    user: Mapped[User] = relationship()
+    chapters: Mapped[list["StudyChapter"]] = relationship(
+        back_populates="study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="StudyChapter.order_index, StudyChapter.created_at",
+    )
+
+
+class StudyChapter(Base):
+    """A single annotated board/PGN chapter inside a Study."""
+
+    __tablename__ = "study_chapters"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    study_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("studies.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    pgn: Mapped[str] = mapped_column(Text, default="", server_default="")
+    fen: Mapped[str] = mapped_column(
+        String(100),
+        default="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        server_default="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    )
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    orientation: Mapped[str] = mapped_column(String(5), default="white", server_default="white")  # white | black
+    order_index: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+    study: Mapped[Study] = relationship(back_populates="chapters")

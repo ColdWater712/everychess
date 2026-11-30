@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookMarked,
   BookOpen,
   Database,
   EyeOff,
@@ -27,17 +28,42 @@ import { loadRepertoire, search as searchOpenings, type Repertoire } from "@/lib
 import { usePrefs } from "@/lib/prefs";
 import { useUser } from "@/lib/user";
 
-export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
+export type Section = "play" | "analysis" | "study" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
 
-const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => string }[] = [
-  { id: "dashboard", href: "/", icon: LayoutDashboard, label: (t) => t.home.nav },
-  { id: "play", href: "/play", icon: Swords, label: (t) => t.play.nav },
-  { id: "analysis", href: "/analysis", icon: Microscope, label: (t) => t.navAnalysis },
-  { id: "openings", href: "/openings", icon: BookOpen, label: (t) => t.navOpenings },
-  { id: "games", href: "/games", icon: Database, label: (t) => t.navGames },
-  { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
-  { id: "blindfold", href: "/blindfold", icon: EyeOff, label: (t) => t.navBlindfold },
+type NavItem = { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => string };
+type NavGroup = { key: string; heading?: (t: Dict) => string; items: NavItem[] };
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    key: "home",
+    items: [{ id: "dashboard", href: "/", icon: LayoutDashboard, label: (t) => t.home.nav }],
+  },
+  {
+    key: "play",
+    heading: (t) => t.navGroups.play,
+    items: [{ id: "play", href: "/play", icon: Swords, label: (t) => t.play.nav }],
+  },
+  {
+    key: "learn",
+    heading: (t) => t.navGroups.learn,
+    items: [
+      { id: "analysis", href: "/analysis", icon: Microscope, label: (t) => t.navAnalysis },
+      { id: "study", href: "/study", icon: BookMarked, label: (t) => t.navStudy },
+      { id: "openings", href: "/openings", icon: BookOpen, label: (t) => t.navOpenings },
+      { id: "games", href: "/games", icon: Database, label: (t) => t.navGames },
+    ],
+  },
+  {
+    key: "train",
+    heading: (t) => t.navGroups.train,
+    items: [
+      { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
+      { id: "blindfold", href: "/blindfold", icon: EyeOff, label: (t) => t.navBlindfold },
+    ],
+  },
 ];
+
+const LINKS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 type CmdItem = { key: string; href: string; title: string; meta?: string; eco?: string; icon: LucideIcon; group: "page" | "opening" };
 
@@ -413,16 +439,23 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          <ul className="sidenav-list">
-            {LINKS.map(({ id, href, icon: Icon, label }) => (
-              <li key={id}>
-                <Link href={href} aria-current={id === current ? "page" : undefined} onClick={() => closeDrawer(false)}>
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{label(t)}</span>
-                </Link>
-              </li>
+          <div className="sidenav-groups">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.key} className="sidenav-group">
+                {group.heading && <div className="sidenav-group-label">{group.heading(t)}</div>}
+                <ul className="sidenav-list">
+                  {group.items.map(({ id, href, icon: Icon, label }) => (
+                    <li key={id}>
+                      <Link href={href} aria-current={id === current ? "page" : undefined} onClick={() => closeDrawer(false)}>
+                        <Icon size={18} aria-hidden="true" />
+                        <span>{label(t)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
           <ul className="sidenav-list sidenav-foot">
             <li>
               <Link href="/settings" aria-current={current === "settings" ? "page" : undefined} onClick={() => closeDrawer(false)}>

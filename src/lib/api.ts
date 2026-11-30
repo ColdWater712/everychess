@@ -216,7 +216,65 @@ export const api = {
     call<OpeningExplanation>("GET", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
   generateOpeningExplanation: (slug: string, lang: Lang, level: Level) =>
     call<OpeningExplanation>("POST", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
+  studies: (q: { scope?: "public" | "mine"; q?: string; tag?: string; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (q.scope) p.set("scope", q.scope);
+    if (q.q) p.set("q", q.q);
+    if (q.tag) p.set("tag", q.tag);
+    if (q.limit) p.set("limit", String(q.limit));
+    return call<StudySummary[]>("GET", `/api/studies?${p}`);
+  },
+  study: (id: string) => call<StudyDetail>("GET", `/api/studies/${encodeURIComponent(id)}`),
+  createStudy: (b: {
+    title: string;
+    description?: string;
+    visibility: "public" | "private";
+    tag?: string;
+    initial_chapter_title?: string;
+    initial_pgn?: string;
+    initial_notes?: string;
+  }) => call<StudyDetail>("POST", "/api/studies", b),
+  updateStudy: (id: string, b: { title?: string; description?: string; visibility?: "public" | "private"; tag?: string }) =>
+    call<StudyDetail>("PATCH", `/api/studies/${encodeURIComponent(id)}`, b),
+  deleteStudy: (id: string) => call<void>("DELETE", `/api/studies/${encodeURIComponent(id)}`),
+  createChapter: (studyId: string, b: { title: string; pgn?: string; notes?: string; orientation?: "white" | "black" }) =>
+    call<StudyChapter>("POST", `/api/studies/${encodeURIComponent(studyId)}/chapters`, b),
+  updateChapter: (
+    studyId: string,
+    chapterId: string,
+    b: { title?: string; pgn?: string; notes?: string; orientation?: "white" | "black" },
+  ) => call<StudyChapter>("PATCH", `/api/studies/${encodeURIComponent(studyId)}/chapters/${encodeURIComponent(chapterId)}`, b),
+  deleteChapter: (studyId: string, chapterId: string) =>
+    call<void>("DELETE", `/api/studies/${encodeURIComponent(studyId)}/chapters/${encodeURIComponent(chapterId)}`),
 };
+
+export type StudyChapter = {
+  id: string;
+  title: string;
+  pgn: string;
+  fen: string;
+  notes: string;
+  orientation: "white" | "black";
+  order_index: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StudySummary = {
+  id: string;
+  title: string;
+  description: string;
+  visibility: "public" | "private";
+  tag: string;
+  author_name: string;
+  is_owner: boolean;
+  chapters_count: number;
+  preview_fen: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StudyDetail = StudySummary & { chapters: StudyChapter[] };
 
 export type SideGuide = { plan: string; attack: string; defence: string; development: string; pawn_structure: string };
 export type OpeningGuide = {
