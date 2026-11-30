@@ -62,11 +62,37 @@ Kedua layanan dibangun dari `backend/Dockerfile` yang sama. Bedanya hanya perint
 
 Paket Free hanya memberi $1 per bulan, dan Trial memberi $5 sekali. Dua layanan yang menyala terus kemungkinan butuh paket **Hobby ($5/bulan, termasuk $5 pemakaian)**. Perkiraan saya, API dan worker yang sebagian besar diam memakai sekitar $3–5 per bulan; angka ini belum diukur, jadi pantau di **Usage** pada minggu pertama.
 
+### Alternatif 100% gratis: Render (Free Web Service)
+
+Jika tidak ingin berlangganan Railway Hobby ($5/bulan), backend bisa dijalankan **gratis** di [render.com](https://render.com) dalam **satu container Docker** (API + worker digabung dengan `EC_EMBEDDED_WORKER=true`):
+
+1. Daftar di [render.com](https://render.com) dengan GitHub → **New + → Web Service**.
+2. Pilih repositori `ColdWater712/everychess`, lalu atur:
+   - **Language / Runtime:** Docker
+   - **Root Directory:** `backend`
+   - **Region:** Singapore
+   - **Instance Type:** Free (512 MB RAM)
+   - **Health Check Path:** `/api/health`
+3. Di **Environment Variables**, tambahkan:
+   | Nama | Nilai |
+   | --- | --- |
+   | `EC_DATABASE_URL` | connection string dari Neon |
+   | `EC_COOKIE_SECURE` | `true` |
+   | `EC_EMBEDDED_WORKER` | `true` |
+   | `EC_ANALYSIS_HASH_MB` | `32` |
+   | `EC_GEMINI_API_KEY` | opsional (gratis dari Google AI Studio) |
+4. Deploy dan salin URL Render (`https://<nama-service>.onrender.com`) untuk diisi ke `BACKEND_URL` di Vercel.
+
+Mode `EC_EMBEDDED_WORKER=true` hanya menyalakan Stockfish saat ada permintaan analisis dan tidak melakukan polling database saat idle, sehingga Neon Free tetap bisa auto-suspend dan pemakaian RAM tetap hemat. Catatan: Render Free akan tidur setelah 15 menit tanpa aktivitas (permintaan pertama setelahnya butuh ±30–50 detik).
+
 ## 3. Vercel (frontend)
 
 1. Di [vercel.com](https://vercel.com): **Add New → Project → Import** `ColdWater712/everychess`. Framework terdeteksi sebagai Next.js; Root Directory dibiarkan di akar repositori.
-2. **Environment Variables:** `BACKEND_URL` = `https://<domain-api>` (tanpa garis miring di akhir).
+2. **Environment Variables:**
+   - `BACKEND_URL` = `https://<domain-api>` (URL Railway atau Render, tanpa garis miring di akhir).
+   - `NEXT_PUBLIC_SITE_URL` = `https://everychess.site` (opsional; bawaannya sudah `https://everychess.site`).
 3. Deploy. Bila `BACKEND_URL` ditambah atau diubah setelah deploy, lakukan **Redeploy** karena nilainya dibaca saat build.
+4. **Sambungkan domain `everychess.site`:** di Vercel buka **Settings → Domains**, tambahkan `everychess.site` (dan `www.everychess.site` redirect ke `everychess.site`), lalu salin DNS record (`A` / `CNAME`) yang diberikan Vercel ke dashboard registrar domain Anda. SSL/HTTPS otomatis aktif.
 
 ## 4. Uji setelah deploy
 

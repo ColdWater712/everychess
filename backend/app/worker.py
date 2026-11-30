@@ -21,6 +21,13 @@ from .review import Score, review_move
 
 log = logging.getLogger("everychess.worker")
 STALE_AFTER = timedelta(minutes=15)
+_wake_event: asyncio.Event | None = None
+
+
+def notify_worker() -> None:
+    """Wakes the in-process embedded worker when a new analysis job is queued."""
+    if _wake_event is not None:
+        _wake_event.set()
 
 
 def _score(info: chess.engine.InfoDict) -> Score:
@@ -189,6 +196,60 @@ async def main() -> None:
                 await fail_job(job, type(e).__name__)
     finally:
         await engine.quit()
+
+
+async def run_embedded_worker(stop: asyncio.Event) -> None:
+    """On-demand worker for single-container deployments.
+
+    Only spawns Stockfish when a job is claimed and never polls the database while idle,
+    so serverless Postgres (e.g. Neon Free) can auto-suspend and idle RAM stays low.
+    """
+    global _wake_event
+    s = get_settings()
+    wake = asyncio.Event()
+    _wake_event = wake
+    # Check once on startup in case jobs were queued before a restart
+    wake.set()
+    try:
+        while not stop.is_set():
+            wait_wake = asyncio.create_task(wake.wait())
+            wait_stop = asyncio.create_task(stop.wait())
+            done, pending = await asyncio.wait({wait_wake, wait_stop}, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
+            if stop.is_set():
+                break
+            wake.clear()
+
+            try:
+                job = await claim_job()
+            except Exception:
+                log.exception("embedded worker failed to claim job")
+                continue
+            if job is None:
+                continue
+
+            _, engine = await chess.engine.popen_uci(s.stockfish_path)
+            await engine.configure({"Threads": s.analysis_threads, "Hash": s.analysis_hash_mb})
+            log.info("embedded worker ready: %s", engine.id.get("name"))
+            try:
+                while job is not None and not stop.is_set():
+                    log.info("analysis %s started (depth %s)", job.id, job.depth)
+                    try:
+                        await run_job(job, engine)
+                        log.info("analysis %s done", job.id)
+                    except chess.engine.EngineTerminatedError:
+                        await fail_job(job, "engine-crashed")
+                        _, engine = await chess.engine.popen_uci(s.stockfish_path)
+                        await engine.configure({"Threads": s.analysis_threads, "Hash": s.analysis_hash_mb})
+                    except Exception as e:
+                        log.exception("analysis %s failed", job.id)
+                        await fail_job(job, type(e).__name__)
+                    job = await claim_job()
+            finally:
+                await engine.quit()
+    finally:
+        _wake_event = None
 
 
 if __name__ == "__main__":

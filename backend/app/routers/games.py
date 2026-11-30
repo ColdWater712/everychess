@@ -10,6 +10,7 @@ from ..deps import CurrentUser, Db
 from ..models import Analysis, UserGame
 from ..pgn import PgnError, parse_game, summary
 from ..schemas import AnalysisIn, AnalysisOut, AnalysisSummary, GameDetail, GameIn, GameOut, GameUpdate, MoveEvalOut
+from ..worker import notify_worker
 
 router = APIRouter(prefix="/api", tags=["games"])
 
@@ -142,6 +143,7 @@ async def request_analysis(game_id: uuid.UUID, body: AnalysisIn, user: CurrentUs
     )
     db.add(job)
     await db.commit()
+    notify_worker()
     return _job_out(job)
 
 

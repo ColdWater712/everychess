@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -6,8 +9,33 @@ from sqlalchemy import text
 from .config import get_settings
 from .db import engine
 from .routers import auth, dashboard, explanations, games, news, openings, play, progames, puzzles
+from .worker import run_embedded_worker
 
-app = FastAPI(title="EveryChess API", version="0.2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    stop = asyncio.Event()
+    task: asyncio.Task[None] | None = None
+    if get_settings().embedded_worker:
+        task = asyncio.create_task(run_embedded_worker(stop))
+    try:
+        yield
+    finally:
+        if task is not None:
+            stop.set()
+            try:
+                await asyncio.wait_for(task, timeout=10.0)
+            except TimeoutError:
+                task.cancel()
+
+
+app = FastAPI(
+    title="EveryChess API",
+    version="0.2.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan,
+)
 
 settings = get_settings()
 if settings.cors_origins:

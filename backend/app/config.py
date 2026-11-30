@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     threat_depth: int = 12
     # Origins allowed to call the API directly (the Next.js proxy is same-origin and needs none).
     cors_origins: list[str] = []
+    # Run the Stockfish analysis worker inside the API process (wakes on demand, zero idle DB queries).
+    # Useful for single-container free tiers (e.g. Render Free + Neon Free auto-suspend).
+    embedded_worker: bool = False
 
     @field_validator("database_url")
     @classmethod

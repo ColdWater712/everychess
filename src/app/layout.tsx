@@ -6,13 +6,18 @@ import { PREFS_BOOT } from "@/lib/prefsBoot";
 const uiFont = Figtree({ variable: "--font-sans", subsets: ["latin"] });
 const numFont = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://everychess.site";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "EveryChess · Analisis catur dengan Stockfish",
   description:
     "Analisis partai catur dengan Stockfish di browser: evaluasi tiap langkah, klasifikasi blunder dan kesalahan, impor dari PGN, Lichess, atau Chess.com.",
   openGraph: {
     title: "EveryChess",
     description: "Analisis partai catur dengan Stockfish, langsung di browser.",
+    url: siteUrl,
+    siteName: "EveryChess",
     type: "website",
   },
 };
