@@ -1,8 +1,8 @@
 "use client";
 
-import { LoaderCircle, Search, SquareArrowOutUpRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, Search, SquareArrowOutUpRight, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Topbar } from "./Topbar";
 import { MiniBoard } from "./MiniBoard";
 import { api, type ExplorerData, type FamousGame, type ProGame } from "@/lib/api";
@@ -246,66 +246,126 @@ function Landing({ t, lang }: { t: Dict; lang: "id" | "en" }) {
     />
   );
 
-  const list = (rows: ProGame[] | "error" | null, novelty: boolean, empty: string) =>
+  const body = (rows: ProGame[] | "error" | null, novelty: boolean, empty: string) =>
     rows === "error" ? (
       <p className="verdict-note">{g.failed}</p>
     ) : !rows ? (
       <LoaderCircle className="spin" size={16} aria-hidden="true" />
     ) : rows.length ? (
-      <ul className="game-cards">{rows.map((x) => proCard(x, novelty))}</ul>
+      rows.map((x) => proCard(x, novelty))
     ) : (
       <p className="verdict-note">{empty}</p>
     );
 
   return (
     <>
-      <section className="games-section" aria-labelledby="famous-title">
-        <h2 id="famous-title" className="section-title">
-          {g.famous}
-        </h2>
+      <CardRow id="famous" title={g.famous} t={t}>
         {!famous ? (
           <LoaderCircle className="spin" size={16} aria-hidden="true" />
         ) : (
-          <ul className="game-cards">
-            {famous.map((x) => (
-              <GameCard
-                key={x.slug}
-                fen={x.fen}
-                title={x.name}
-                white={x.white}
-                black={x.black}
-                result={x.result}
-                event={x.event}
-                year={x.date.slice(0, 4)}
-                onOpen={() => {
-                  localStorage.setItem("ec:pgn", x.pgn);
-                  localStorage.removeItem("ec:saved");
-                  router.push("/");
-                }}
-                t={t}
-              />
-            ))}
-          </ul>
+          famous.map((x) => (
+            <GameCard
+              key={x.slug}
+              fen={x.fen}
+              title={x.name}
+              white={x.white}
+              black={x.black}
+              result={x.result}
+              event={x.event}
+              year={x.date.slice(0, 4)}
+              onOpen={() => {
+                localStorage.setItem("ec:pgn", x.pgn);
+                localStorage.removeItem("ec:saved");
+                router.push("/");
+              }}
+              t={t}
+            />
+          ))
         )}
-      </section>
-
-      <section className="games-section" aria-labelledby="novelty-title">
-        <div className="section-head">
-          <h2 id="novelty-title" className="section-title">
-            {g.novelties}
-          </h2>
-          <p className="verdict-note">{g.noveltyHint}</p>
-        </div>
-        {list(novel, true, g.noNovelties)}
-      </section>
-
-      <section className="games-section" aria-labelledby="recent-title">
-        <h2 id="recent-title" className="section-title">
-          {g.recent}
-        </h2>
-        {list(recent, false, g.noRecent)}
-      </section>
+      </CardRow>
+      <CardRow id="novelty" title={g.novelties} hint={g.noveltyHint} t={t}>
+        {body(novel, true, g.noNovelties)}
+      </CardRow>
+      <CardRow id="recent" title={g.recent} t={t}>
+        {body(recent, false, g.noRecent)}
+      </CardRow>
     </>
+  );
+}
+
+/** One category as a horizontal row of cards: native scrolling with snap, plus Previous and Next buttons. */
+function CardRow({ id, title, hint, t, children }: { id: string; title: string; hint?: string; t: Dict; children: React.ReactNode }) {
+  const track = useRef<HTMLUListElement>(null);
+  const prevBtn = useRef<HTMLButtonElement>(null);
+  const nextBtn = useRef<HTMLButtonElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: true });
+  const isList = Array.isArray(children);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const sync = () => {
+      const start = el.scrollLeft <= 2;
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setEnds((prev) => {
+        // A button that becomes disabled while focused hands focus to the other one
+        if (start && !prev.start && document.activeElement === prevBtn.current) nextBtn.current?.focus();
+        if (end && !prev.end && document.activeElement === nextBtn.current) prevBtn.current?.focus();
+        return prev.start === start && prev.end === end ? prev : { start, end };
+      });
+    };
+    sync();
+    const settle = "onscrollend" in window ? "scrollend" : "scroll";
+    el.addEventListener(settle, sync, { passive: true });
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener(settle, sync);
+      ro.disconnect();
+    };
+  }, [isList]);
+
+  function step(dir: 1 | -1) {
+    const el = track.current;
+    if (!el) return;
+    const cards = [...el.children] as HTMLElement[];
+    const left = el.scrollLeft;
+    const base = cards[0]?.offsetLeft ?? 0;
+    // The card whose start is the next snap position in this direction
+    const target =
+      dir > 0 ? cards.find((c) => c.offsetLeft - base > left + 4) : [...cards].reverse().find((c) => c.offsetLeft - base < left - 4);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: target ? target.offsetLeft - base : dir > 0 ? el.scrollWidth : 0, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  return (
+    <section className="games-section" aria-labelledby={`${id}-title`}>
+      <div className="row-head">
+        <div className="section-head">
+          <h2 id={`${id}-title`} className="section-title">
+            {title}
+          </h2>
+          {hint && <p className="verdict-note">{hint}</p>}
+        </div>
+        {isList && (
+          <div className="row-controls">
+            <button ref={prevBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.prevCards} aria-controls={`${id}-track`} onClick={() => step(-1)} disabled={ends.start}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <button ref={nextBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.nextCards} aria-controls={`${id}-track`} onClick={() => step(1)} disabled={ends.end}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+      {isList ? (
+        <ul id={`${id}-track`} ref={track} className="card-row" aria-label={title}>
+          {children}
+        </ul>
+      ) : (
+        children
+      )}
+    </section>
   );
 }
 
@@ -329,11 +389,14 @@ export function ProGamesPage() {
     event: query.event.trim() || undefined,
     year_from: Number(query.year_from) || undefined,
     year_to: Number(query.year_to) || undefined,
-    limit: 30,
+    limit: 10,
     offset,
   });
 
+  const searched = !!opening || Object.values(query).some((v) => v.trim());
+
   useEffect(() => {
+    if (!searched) return;
     let live = true;
     api.proGames(q(0)).then(
       (r) => {
@@ -348,7 +411,7 @@ export function ProGamesPage() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- q is rebuilt from query and opening
-  }, [query, opening]);
+  }, [query, opening, searched]);
 
   async function more() {
     if (!games) return;
@@ -377,8 +440,6 @@ export function ProGamesPage() {
           <h1 className="families-title">{g.title}</h1>
           <p className="verdict-note">{g.intro}</p>
         </header>
-        {!opening && <Landing t={t} lang={settings.lang} />}
-        <h2 className="section-title">{g.browse}</h2>
         <form
           className="panel pg-filters"
           role="search"
@@ -390,25 +451,45 @@ export function ProGamesPage() {
         >
           <label className="field-group">
             <span className="panel-label">{g.player}</span>
-            <input className="input" value={form.player} onChange={(e) => setForm({ ...form, player: e.target.value })} autoComplete="off" />
+            <input id="pg-player" aria-label={g.player} className="input" value={form.player} onChange={(e) => setForm({ ...form, player: e.target.value })} autoComplete="off" />
           </label>
           <label className="field-group">
             <span className="panel-label">{g.event}</span>
-            <input className="input" value={form.event} onChange={(e) => setForm({ ...form, event: e.target.value })} autoComplete="off" />
+            <input id="pg-event" aria-label={g.event} className="input" value={form.event} onChange={(e) => setForm({ ...form, event: e.target.value })} autoComplete="off" />
           </label>
           <label className="field-group pg-year">
             <span className="panel-label">{g.yearFrom}</span>
-            <input className="input mono" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={form.year_from} onChange={(e) => setForm({ ...form, year_from: e.target.value })} />
+            <input id="pg-year_from" aria-label={g.yearFrom} className="input mono" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={form.year_from} onChange={(e) => setForm({ ...form, year_from: e.target.value })} />
           </label>
           <label className="field-group pg-year">
             <span className="panel-label">{g.yearTo}</span>
-            <input className="input mono" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={form.year_to} onChange={(e) => setForm({ ...form, year_to: e.target.value })} />
+            <input id="pg-year_to" aria-label={g.yearTo} className="input mono" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={form.year_to} onChange={(e) => setForm({ ...form, year_to: e.target.value })} />
           </label>
           <button type="submit" className="btn btn-primary">
             <Search size={16} aria-hidden="true" /> {g.search}
           </button>
         </form>
-        <section className="panel" aria-live="polite">
+        {searched && (
+        <section className="panel" aria-live="polite" aria-labelledby="results-title">
+          <div className="row-head">
+            <h2 id="results-title" className="section-title">
+              {g.results}
+            </h2>
+            {!opening && (
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={() => {
+                  const empty = { player: "", event: "", year_from: "", year_to: "" };
+                  setForm(empty);
+                  setQuery(empty);
+                  setGames(null);
+                }}
+              >
+                <X size={14} aria-hidden="true" /> {g.clear}
+              </button>
+            )}
+          </div>
           {error && <p className="field-error">{g.failed}</p>}
           {!error && !games && (
             <p className="engine-note">
@@ -423,6 +504,8 @@ export function ProGamesPage() {
             </button>
           )}
         </section>
+        )}
+        {!opening && <Landing t={t} lang={settings.lang} />}
       </main>
     </>
   );

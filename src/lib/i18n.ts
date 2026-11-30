@@ -87,6 +87,10 @@ const id = {
     noRecent: "Belum ada partai yang diimpor.",
     noNovelties: "Belum ada novelty. Novelty terdeteksi saat partai baru diimpor ke database yang sudah berisi.",
     browse: "Cari di database",
+    results: "Hasil pencarian",
+    clear: "Hapus pencarian",
+    prevCards: "Kartu sebelumnya",
+    nextCards: "Kartu berikutnya",
   },
   puzzles: {
     title: "Puzzle",
@@ -452,6 +456,10 @@ const en: Dict = {
     noRecent: "No games have been imported yet.",
     noNovelties: "No novelties yet. They are found when new games are imported into a database that already holds games.",
     browse: "Search the database",
+    results: "Search results",
+    clear: "Clear the search",
+    prevCards: "Previous cards",
+    nextCards: "Next cards",
   },
   puzzles: {
     title: "Puzzles",
