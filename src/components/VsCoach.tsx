@@ -1,7 +1,7 @@
 "use client";
 
 import { Chess } from "chess.js";
-import { Flag, Lightbulb, LoaderCircle, Play, RotateCcw, SquareArrowOutUpRight } from "lucide-react";
+import { Flag, Lightbulb, LoaderCircle, Play, SquareArrowOutUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
@@ -47,6 +47,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
   const rep = useRef<Repertoire | null>(null);
   const beforeEval = useRef<PositionEval | null>(null);
   const gameId = useRef(0);
+  const [endSlot, setEndSlot] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     loadRepertoire().then((r) => (rep.current = r), () => {});
@@ -274,6 +275,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
                     </button>
                   </>
                 }
+                cardTarget={endSlot}
                 t={t}
               />
             )}
@@ -284,6 +286,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
         </div>
       </div>
       <div className="side side-scroll">
+        <div ref={setEndSlot} className="end-slot" />
         <section className="panel">
           <CoachSelect value={prefs.coach} onChange={(id) => setPrefs({ coach: id })} lang={lang} label={k.change} />
           <ol className="coach-log" aria-live="polite">
@@ -295,17 +298,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
             ))}
           </ol>
           {thinking && <p className="verdict-note">{k.thinking(name)}</p>}
-          {game.over ? (
-            <div className="bf-actions">
-              <p className="bf-status">{game.over.text}</p>
-              <button type="button" className="btn btn-primary" onClick={analyse}>
-                <SquareArrowOutUpRight size={16} aria-hidden="true" /> {t.play.analyse}
-              </button>
-              <button type="button" className="btn btn-quiet" onClick={() => setGame(null)}>
-                <RotateCcw size={16} aria-hidden="true" /> {k.newGame}
-              </button>
-            </div>
-          ) : (
+          {!game.over && (
             <div className="bf-row">
               <button type="button" className="btn btn-quiet btn-sm" onClick={askHint} disabled={thinking}>
                 <Lightbulb size={14} aria-hidden="true" /> {k.hint}

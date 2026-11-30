@@ -1097,38 +1097,67 @@ html[data-legal-dots="off"] .sq-target::after, html[data-legal-dots="off"] .sq-c
 .you-move { padding: 4px 10px; border-radius: var(--r-md); background: var(--accent-soft); font-size: 13.5px; }
 .vs-coach .coach-select { margin-bottom: 4px; }
 
-/* ---------- Game end: celebration, tournament arrangement, result card ---------- */
+/* ---------- Game end: the losing king falls, the winner waves a flag, the pieces set up the result ---------- */
 .end-host { position: relative; width: var(--board); }
-.end-layer { position: absolute; inset: 0; z-index: 6; border-radius: var(--r-sm); overflow: hidden; }
+.end-layer { position: absolute; inset: 0; z-index: 6; border-radius: var(--r-sm); overflow: hidden; pointer-events: none; }
 .end-pieces {
   position: absolute; inset: 0;
   background: conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
 }
-.end-piece {
-  position: absolute; width: 12.5%; height: 12.5%; display: grid; place-items: center;
-  transition: left 750ms var(--ease), top 750ms var(--ease), opacity 450ms var(--ease), transform 500ms var(--ease), filter 500ms var(--ease);
-}
+.end-piece { position: absolute; width: 12.5%; height: 12.5%; display: grid; place-items: center; }
+.end-piece-body { display: grid; place-items: center; width: 100%; height: 100%; transform-origin: 50% 88%; }
 .end-piece img { width: 100%; height: 100%; }
-.end-layer[data-phase="celebrate"] .end-piece[data-king="lose"] { transform: rotate(78deg) translate(6%, 8%); }
-.end-layer[data-phase="celebrate"] .end-piece[data-king="lose"][data-mate] { filter: drop-shadow(0 0 8px rgb(228 94 82 / 0.9)); }
-.end-layer[data-phase="celebrate"] .end-piece[data-king="win"] { transform: scale(1.15); filter: drop-shadow(0 0 10px rgb(116 179 96 / 0.9)); }
-.end-layer[data-phase="celebrate"] .end-piece[data-king="draw"] { transform: scale(1.08); filter: drop-shadow(0 0 8px rgb(180 177 170 / 0.8)); }
+
+/* "always" plays even when the device asks for reduced motion (the global rule zeroes durations) */
+.end-layer[data-motion="on"] .end-piece {
+  transition-property: left, top, opacity !important;
+  transition-duration: 620ms, 620ms, 380ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.end-layer[data-motion="on"] .end-piece-body { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1) !important; }
+
+/* The losing king topples over */
+.end-layer[data-phase="fall"] .end-piece[data-king="lose"] .end-piece-body { animation: king-fall 820ms cubic-bezier(0.55, 0, 0.6, 1) forwards !important; }
+.end-layer[data-phase="fall"] .end-piece[data-king="lose"][data-mate] .end-piece-body { filter: drop-shadow(0 0 7px rgb(228 94 82 / 0.95)); }
+@keyframes king-fall {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  70% { transform: rotate(92deg) translate(6%, 4%); }
+  82% { transform: rotate(84deg) translate(6%, 2%); }
+  100% { transform: rotate(90deg) translate(6%, 4%); }
+}
+
+/* The winning king rises and waves a flag */
+.end-layer[data-phase="fall"] .end-piece[data-king="win"] .end-piece-body { animation: king-rise 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important; filter: drop-shadow(0 0 9px rgb(116 179 96 / 0.9)); }
+@keyframes king-rise { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-10%) scale(1.14); } 100% { transform: translateY(-4%) scale(1.1); } }
+.end-flag {
+  position: absolute; left: 58%; top: -18%; color: #74b360; transform-origin: 10% 95%;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+  animation: flag-wave 420ms ease-in-out infinite alternate !important;
+}
+.end-flag svg { fill: #74b360; }
+@keyframes flag-wave { from { transform: rotate(-14deg) skewY(-4deg); } to { transform: rotate(12deg) skewY(4deg); } }
+
+/* A draw: both kings bow slightly */
+.end-layer[data-phase="fall"] .end-piece[data-king="draw"] .end-piece-body { animation: king-bow 820ms ease-in-out forwards !important; }
+@keyframes king-bow { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
+
 .end-badge {
   position: absolute; top: 2%; right: 2%; display: grid; place-items: center; width: 34%; height: 34%; min-width: 16px; min-height: 16px;
   border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; background: #77746d; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.25);
 }
 .end-badge[data-kind="win"] { background: #5f9b4c; }
 .end-badge[data-kind="lose"] { background: #d4473b; }
+
+/* The result card sits beside the board (below it on narrow screens), never over it */
+.end-slot:empty { display: none; }
+.end-slot { display: grid; }
 .end-card {
-  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(380px, 88%);
-  display: grid; gap: 12px; justify-items: center; padding: 22px 18px 18px; text-align: center;
-  background: var(--surface-1); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5); outline: none;
+  position: relative; display: grid; gap: 12px; justify-items: center; padding: 20px 16px 16px; text-align: center;
+  background: var(--surface-1); border: 1px solid var(--line-strong); border-radius: var(--r-lg); outline: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .end-card { transition: opacity 260ms var(--ease), scale 260ms var(--ease); }
-  @starting-style { .end-card { opacity: 0; scale: 0.92; } }
-}
+.end-layer[data-motion="on"] ~ * .end-card, .end-card { animation: card-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both !important; }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
 .end-close { position: absolute; top: 8px; right: 8px; }
 .end-title { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .end-reason { color: var(--text-2); font-size: 14px; margin-top: -6px; }
@@ -1140,6 +1169,7 @@ html[data-legal-dots="off"] .sq-target::after, html[data-legal-dots="off"] .sq-c
 .end-stats li { display: grid; gap: 2px; padding: 8px 4px; border-radius: var(--r-md); background: var(--surface-2); }
 .end-stat-count { font-size: 18px; font-weight: 600; color: var(--class-color, var(--text)); }
 .end-stat-label { font-size: 12px; color: var(--class-color, var(--text-2)); }
+.end-setup-note { text-align: center; }
 .end-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .end-actions > :first-child { grid-column: 1 / -1; height: 44px; font-size: 15px; }
-.end-reopen { position: absolute; top: 8px; right: 8px; z-index: 6; }
+.end-reopen { width: 100%; }

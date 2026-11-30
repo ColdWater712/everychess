@@ -227,6 +227,7 @@ function PlayerRow({ name, rating, delta, ms, active, low, you, t }: { name: str
 function LiveGame({ id, t }: { id: string; t: Dict }) {
   const p = t.play;
   const [prefs] = usePrefs();
+  const [endSlot, setEndSlot] = useState<HTMLDivElement | null>(null);
   const router = useRouter();
   const [game, setGame] = useState<OnlineGame | null>(null);
   const [received, setReceived] = useState(0);
@@ -430,6 +431,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
                     </Link>
                   </>
                 }
+                cardTarget={endSlot}
                 t={t}
               />
             )}
@@ -448,6 +450,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
       </div>
 
       <div className="side side-scroll">
+        <div ref={setEndSlot} className="end-slot" />
         <section className="panel" aria-live="polite">
           <p className="panel-label">
             {tc} · {p.categories[game.category]} · {game.rated ? p.rated : ""}
@@ -500,7 +503,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
                 </div>
               )}
             </>
-          ) : (
+          ) : game.status === "aborted" ? (
             <>
               <p className="bf-status">{verdict}</p>
               {game.reason && <p className="verdict-note">{p.reasons[game.reason] ?? game.reason}</p>}
@@ -518,7 +521,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
                 </Link>
               </div>
             </>
-          )}
+          ) : null}
         </section>
 
         <section className="panel" aria-labelledby="play-moves">

@@ -41,7 +41,7 @@ Board column on the left with a vertical eval bar, side column (engine, verdict,
 
 ## Motion
 
-Game end (online and against a coach): the losing king topples with a red flag and the winner glows with a crown (draw: both marked ½), then every piece glides to the tournament arrangement: all pieces on their starting squares, kings in the centre (both on light squares e4/d5 when White wins, both on dark squares d4/e5 when Black wins, e4 and e5 for a draw), then the result card. Closing the card shows the final position again. Reduced motion skips straight to the arranged board and card.
+Game end (online and against a coach), about two seconds: the losing king topples and the winning king rises and waves a green flag (draw: both kings bow), then every piece glides to the tournament arrangement: all pieces on their starting squares, kings in the centre (both on light squares e4/d5 when White wins, both on dark squares d4/e5 when Black wins, e4 and e5 for a draw), each king marked with a crown, a flag or ½. The result card appears beside the board (below it on phones) so the arrangement stays in view; closing it shows the final position again. The setting "End-of-game animation" (always, follow the device, off) defaults to always, so it plays even with reduced motion on; the other animations still follow the device.
 
 
 One easing curve, 120 to 400ms, colour and transform only. No entrance animations. Reduced motion removes transitions.

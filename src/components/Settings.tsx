@@ -112,6 +112,17 @@ export function Settings() {
           </h2>
           <Toggle label={s.premove} checked={prefs.premove} onChange={(v) => prefs_({ premove: v })} />
           <Toggle label={s.autoQueen} checked={prefs.autoQueen} onChange={(v) => prefs_({ autoQueen: v })} />
+          <fieldset className="field-group">
+            <legend className="panel-label">{s.endAnimation}</legend>
+            <div className="segmented segmented-wrap">
+              {(["always", "system", "off"] as const).map((v) => (
+                <label key={v}>
+                  <input type="radio" name="end-animation" checked={prefs.endAnimation === v} onChange={() => prefs_({ endAnimation: v })} />
+                  <span>{s.endAnimations[v]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </section>
 
         <section className="panel" aria-labelledby="set-sound">

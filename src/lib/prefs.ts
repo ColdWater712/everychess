@@ -16,6 +16,8 @@ export type Prefs = {
   volume: number;
   engineArrows: boolean;
   coach: CoachId;
+  /** always: play the end-of-game animation even with reduced motion; system: follow the device; off */
+  endAnimation: "always" | "system" | "off";
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -30,6 +32,7 @@ export const DEFAULT_PREFS: Prefs = {
   volume: 0.6,
   engineArrows: true,
   coach: "positional",
+  endAnimation: "always",
 };
 
 const KEY = "ec:prefs";
