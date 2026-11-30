@@ -27,6 +27,9 @@ Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the
 - Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
 - Dialog: native `<dialog>` with light dismiss.
 - Top navigation: one list of links; inline when the whole row fits, otherwise a popover under a Menu button (measured, no fixed breakpoint). The current page carries `aria-current` and an underline.
+- Sub-sections (Openings: Repertoire, Opening guide) are a tab row under the top bar; the current tab is underlined in the accent.
+- Game cards: a 96px static mini board beside players, result and event; the whole card is one button that opens the game.
+- The playing-strength choice lives on the profile page as three radio cards, not in the top bar.
 - Generic side panel `.panel` with a small `.panel-label` heading; rows (`.opening-row`) are full-width buttons with a surface-2 hover. ECO codes sit in a mono `.eco-chip`.
 
 ## Layout

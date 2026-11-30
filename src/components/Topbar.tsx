@@ -1,12 +1,11 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { Menu, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { Level } from "@/lib/accounts";
 import type { Dict, Lang } from "@/lib/i18n";
 
-export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold";
+export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile";
 
 const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
   { id: "analysis", href: "/", label: (t) => t.navAnalysis },
@@ -20,16 +19,14 @@ type Props = {
   t: Dict;
   current: Section;
   lang: Lang;
-  level: Level;
   onLang: (l: Lang) => void;
-  onLevel: (l: Level) => void;
   skipTo: string;
   skipLabel: string;
   /** Page actions on the right, before the level and language controls end the row */
   children?: ReactNode;
 };
 
-export function Topbar({ t, current, lang, level, onLang, onLevel, skipTo, skipLabel, children }: Props) {
+export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }: Props) {
   const header = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -97,15 +94,6 @@ export function Topbar({ t, current, lang, level, onLang, onLevel, skipTo, skipL
           </ul>
         </nav>
         <div className="topbar-controls">
-          <fieldset className="segmented" aria-label={t.level}>
-            <legend className="sr-only">{t.level}</legend>
-            {(["beginner", "advanced", "master"] as const).map((l) => (
-              <label key={l} title={t.levelHint[l]}>
-                <input type="radio" name="level" value={l} checked={level === l} onChange={() => onLevel(l)} />
-                <span>{t.levels[l]}</span>
-              </label>
-            ))}
-          </fieldset>
           <fieldset className="segmented segmented-lang" aria-label={t.language}>
             <legend className="sr-only">{t.language}</legend>
             {(["id", "en"] as const).map((l) => (
@@ -116,6 +104,10 @@ export function Topbar({ t, current, lang, level, onLang, onLevel, skipTo, skipL
             ))}
           </fieldset>
           {children}
+          <Link className="btn btn-quiet profile-link" href="/profile" aria-current={current === "profile" ? "page" : undefined}>
+            <UserRound size={16} aria-hidden="true" />
+            <span className="profile-link-label">{t.profile.title}</span>
+          </Link>
         </div>
       </div>
     </header>

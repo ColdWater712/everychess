@@ -1,7 +1,7 @@
 "use client";
 
 import { Chess } from "chess.js";
-import { ArrowUpDown, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, Save, SquarePlus, Trash2, Upload, UserRound } from "lucide-react";
+import { ArrowUpDown, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, Save, SquarePlus, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
 import { EvalBar } from "./EvalBar";
@@ -161,6 +161,16 @@ export function Analysis() {
     if (tree.nodes[tree.rootId].children.length || tree.headers.FEN) localStorage.setItem("ec:pgn", toPgn(tree));
     else localStorage.removeItem("ec:pgn");
   }, [tree, loaded]);
+
+  // A saved game opened from the profile page arrives as ?game=<id>
+  useEffect(() => {
+    if (!loaded) return;
+    const id = new URLSearchParams(window.location.search).get("game");
+    if (!id) return;
+    history.replaceState(null, "", "/");
+    openSavedGame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the restore
+  }, [loaded]);
 
   // Who is signed in; the account's level and language win over this browser's
   useEffect(() => {
@@ -507,19 +517,13 @@ export function Analysis() {
         t={t}
         current="analysis"
         lang={settings.lang}
-        level={settings.level}
         onLang={(l) => setSettings({ ...settings, lang: l })}
-        onLevel={(l) => setSettings({ ...settings, level: l })}
         skipTo="#board"
         skipLabel={t.skip}
       >
         <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
           <Upload size={16} aria-hidden="true" />
           {t.importGame}
-        </button>
-        <button type="button" className="btn btn-quiet account-btn" onClick={() => openAccount(user ? "games" : "signin")}>
-          <UserRound size={16} aria-hidden="true" />
-          <span className="account-btn-label">{user ? user.display_name : t.account.signIn}</span>
         </button>
       </Topbar>
 

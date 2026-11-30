@@ -4,7 +4,8 @@ import { LoaderCircle, Search, SquareArrowOutUpRight } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Topbar } from "./Topbar";
-import { api, type ExplorerData, type ProGame } from "@/lib/api";
+import { MiniBoard } from "./MiniBoard";
+import { api, type ExplorerData, type FamousGame, type ProGame } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { useSharedSettings } from "@/lib/settings";
 
@@ -67,7 +68,7 @@ export function GameList({ games, t }: { games: ProGame[]; t: Dict }) {
               <span className="pg-side">{player(g.white, g.white_title, g.white_elo)}</span>
               <span className="pg-side">{player(g.black, g.black_title, g.black_elo)}</span>
             </span>
-            <span className="pg-result mono">{g.result.replace("1/2", "½").replace("1/2", "½")}</span>
+            <span className="pg-result mono">{g.result.replaceAll("1/2", "½")}</span>
             <span className="pg-meta">
               <span>{g.event}</span>
               <span className="mono">
@@ -130,6 +131,184 @@ export function ExplorerPanel({ fen, onPlay, t }: { fen: string; onPlay: (san: s
   );
 }
 
+/** One game as a card: a small board, the players, the result and the event. */
+function GameCard(props: {
+  fen: string;
+  highlight?: string[];
+  title?: string;
+  white: string;
+  black: string;
+  result: string;
+  event: string;
+  year: string;
+  note?: string;
+  onOpen: () => Promise<void> | void;
+  t: Dict;
+}) {
+  const { fen, highlight, title, white, black, result, event, year, note, onOpen, t } = props;
+  const [busy, setBusy] = useState(false);
+  return (
+    <li>
+      <button
+        type="button"
+        className="game-card"
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onOpen();
+          } finally {
+            setBusy(false);
+          }
+        }}
+        aria-label={`${title ? `${title}. ` : ""}${white} – ${black}, ${result}, ${event} ${year}. ${note ?? ""} ${t.games.open}`}
+      >
+        <MiniBoard fen={fen} highlight={highlight} />
+        <span className="game-card-body">
+          {title && <span className="game-card-title">{title}</span>}
+          <span className="game-card-players">
+            <span className="pg-name">{white}</span>
+            <span className="pg-name">{black}</span>
+          </span>
+          <span className="game-card-meta">
+            <span className="mono game-card-result">{result.replaceAll("1/2", "½")}</span>
+            <span className="game-card-event">
+              {event} · {year}
+            </span>
+          </span>
+          {note && <span className="game-card-note mono">{note}</span>}
+        </span>
+        {busy && <LoaderCircle className="spin game-card-busy" size={16} aria-hidden="true" />}
+      </button>
+    </li>
+  );
+}
+
+const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? "." : "..."} ${san}`;
+
+/** The destination square of a move, highlighted on the board before it is played. */
+function target(fen: string, san: string): string[] | undefined {
+  if (san.startsWith("O-O")) {
+    const white = fen.split(" ")[1] === "w";
+    const long = san.startsWith("O-O-O");
+    return [(long ? "c" : "g") + (white ? "1" : "8")];
+  }
+  const m = san.match(/([a-h][1-8])(=[QRBN])?[+#]?$/);
+  return m ? [m[1]] : undefined;
+}
+
+function Landing({ t, lang }: { t: Dict; lang: "id" | "en" }) {
+  const g = t.games;
+  const router = useRouter();
+  const open = useOpenGame();
+  const [famous, setFamous] = useState<FamousGame[] | null>(null);
+  const [recent, setRecent] = useState<ProGame[] | "error" | null>(null);
+  const [novel, setNovel] = useState<ProGame[] | "error" | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.famousGames(lang).then(
+      (r) => live && setFamous(r),
+      () => live && setFamous([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [lang]);
+
+  useEffect(() => {
+    let live = true;
+    api.proGames({ sort: "recent", boards: true, limit: 6 }).then(
+      (r) => live && setRecent(r.games),
+      () => live && setRecent("error"),
+    );
+    api.proGames({ sort: "novelty", boards: true, limit: 6 }).then(
+      (r) => live && setNovel(r.games),
+      () => live && setNovel("error"),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const proCard = (x: ProGame, novelty: boolean) => (
+    <GameCard
+      key={x.id}
+      fen={(novelty ? x.novelty_fen : x.fen) ?? "8/8/8/8/8/8/8/8 w - - 0 1"}
+      highlight={novelty && x.novelty_fen && x.novelty_san ? target(x.novelty_fen, x.novelty_san) : undefined}
+      white={x.white}
+      black={x.black}
+      result={x.result}
+      event={x.event}
+      year={x.date.slice(0, 4)}
+      note={novelty && x.novelty_ply && x.novelty_san ? g.novelty(moveLabel(x.novelty_ply, x.novelty_san)) : undefined}
+      onOpen={() => open(x.id)}
+      t={t}
+    />
+  );
+
+  const list = (rows: ProGame[] | "error" | null, novelty: boolean, empty: string) =>
+    rows === "error" ? (
+      <p className="verdict-note">{g.failed}</p>
+    ) : !rows ? (
+      <LoaderCircle className="spin" size={16} aria-hidden="true" />
+    ) : rows.length ? (
+      <ul className="game-cards">{rows.map((x) => proCard(x, novelty))}</ul>
+    ) : (
+      <p className="verdict-note">{empty}</p>
+    );
+
+  return (
+    <>
+      <section className="games-section" aria-labelledby="famous-title">
+        <h2 id="famous-title" className="section-title">
+          {g.famous}
+        </h2>
+        {!famous ? (
+          <LoaderCircle className="spin" size={16} aria-hidden="true" />
+        ) : (
+          <ul className="game-cards">
+            {famous.map((x) => (
+              <GameCard
+                key={x.slug}
+                fen={x.fen}
+                title={x.name}
+                white={x.white}
+                black={x.black}
+                result={x.result}
+                event={x.event}
+                year={x.date.slice(0, 4)}
+                onOpen={() => {
+                  localStorage.setItem("ec:pgn", x.pgn);
+                  localStorage.removeItem("ec:saved");
+                  router.push("/");
+                }}
+                t={t}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="games-section" aria-labelledby="novelty-title">
+        <div className="section-head">
+          <h2 id="novelty-title" className="section-title">
+            {g.novelties}
+          </h2>
+          <p className="verdict-note">{g.noveltyHint}</p>
+        </div>
+        {list(novel, true, g.noNovelties)}
+      </section>
+
+      <section className="games-section" aria-labelledby="recent-title">
+        <h2 id="recent-title" className="section-title">
+          {g.recent}
+        </h2>
+        {list(recent, false, g.noRecent)}
+      </section>
+    </>
+  );
+}
+
 export function ProGamesPage() {
   const [settings, update] = useSharedSettings();
   const t = DICTS[settings.lang];
@@ -189,9 +368,7 @@ export function ProGamesPage() {
         t={t}
         current="games"
         lang={settings.lang}
-        level={settings.level}
         onLang={(l) => update({ lang: l })}
-        onLevel={(l) => update({ level: l })}
         skipTo="#games"
         skipLabel={t.skip}
       />
@@ -200,6 +377,8 @@ export function ProGamesPage() {
           <h1 className="families-title">{g.title}</h1>
           <p className="verdict-note">{g.intro}</p>
         </header>
+        {!opening && <Landing t={t} lang={settings.lang} />}
+        <h2 className="section-title">{g.browse}</h2>
         <form
           className="panel pg-filters"
           role="search"

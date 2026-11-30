@@ -71,3 +71,38 @@ async def test_generate_needs_sign_in(client):
     client.cookies.clear()
     r = await client.post(f"/api/openings/{ENGLISH}/explanation")
     assert r.status_code == 401
+
+
+def test_pawn_structure_facts():
+    import chess
+
+    from app.opening_guide import development, pawn_structure
+
+    b = chess.Board()
+    for m in ["e4", "e6", "d4", "d5", "e5"]:  # French Advance
+        b.push_san(m)
+    ps = pawn_structure(b)
+    assert "d4-e5" in ps["white"]["chains"] and ps["centre"] == "closed"
+    assert "e5" in ps["white"]["space_pawns"]
+    assert "knight on g1" in development(b)["white"]["undeveloped"]
+
+
+@aio
+async def test_guide_template_without_key(client):
+    r = await client.get(f"/api/openings/{ENGLISH}/guide", params={"lang": "en", "level": "advanced"})
+    assert r.status_code == 200
+    g = r.json()
+    assert g["source"] == "template" and g["white"]["plan"] and g["black"]["pawn_structure"]
+    assert "Najdorf" in g["overview"]
+
+
+def test_guide_check_rejects_invented_moves():
+    import asyncio
+
+    from app.opening_guide import guide_facts, violations
+
+    facts = asyncio.run(guide_facts(None, ENGLISH))
+    side = {"plan": "Play f3 and Qd2.", "attack": "g4 and g5.", "defence": "x", "development": "Nb3", "pawn_structure": "y"}
+    bad = {"overview": "Played since 1972.", "white": {**side, "plan": "Play Bc4 and Bb3."}, "black": side, "typical_play": "z"}
+    problems = violations(facts, bad)
+    assert any("year" in p for p in problems) and any("Bc4" in p for p in problems)

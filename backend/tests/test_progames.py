@@ -51,3 +51,22 @@ async def test_import_and_explorer(client):
 def test_position_key_is_signed_64_bit():
     k = position_key(chess.Board())
     assert -(1 << 63) <= k < (1 << 63)
+
+
+@aio
+async def test_novelty_and_boards(client):
+    await import_games([PGN], min_elo=2300, max_ply=30)
+    await import_games([str(Path(__file__).parent / "fixtures" / "novelty.pgn")], min_elo=2300, max_ply=30)
+    r = (await client.get("/api/pro-games", params={"sort": "novelty", "boards": "true"})).json()
+    g = next(x for x in r["games"] if x["white"] == "Gamma, Gil")
+    assert g["novelty_ply"] == 11 and g["novelty_san"] == "Bg5"
+    assert g["novelty_fen"].startswith("rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w")
+    recent = (await client.get("/api/pro-games", params={"sort": "recent"})).json()["games"]
+    assert recent[0]["date"] >= recent[-1]["date"]
+
+
+@aio
+async def test_famous_games(client):
+    games = (await client.get("/api/pro-games/famous", params={"lang": "en"})).json()
+    opera = next(g for g in games if g["slug"] == "opera-game")
+    assert opera["name"] == "The Opera Game" and "17. Rd8#" in opera["pgn"]

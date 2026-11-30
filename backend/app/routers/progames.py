@@ -1,4 +1,7 @@
-from typing import Annotated
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
 
 import chess
 from fastapi import APIRouter, HTTPException, Query, status
@@ -41,6 +44,25 @@ class ProGameOut(BaseModel):
     eco: str | None
     opening_slug: str | None
     ply_count: int
+    novelty_ply: int | None = None
+    # Final position, and the position before the novelty when there is one, for small boards
+    fen: str | None = None
+    novelty_fen: str | None = None
+    novelty_san: str | None = None
+
+
+class FamousGameOut(BaseModel):
+    slug: str
+    name: str
+    white: str
+    black: str
+    event: str
+    site: str
+    date: str
+    result: str
+    ply_count: int
+    fen: str
+    pgn: str
 
 
 class ProGameList(BaseModel):
@@ -74,8 +96,40 @@ async def explorer(db: Db, fen: Annotated[str, Query(max_length=100)]):
     )
 
 
-def _out(g: ProGame) -> ProGameOut:
-    return ProGameOut.model_validate(g, from_attributes=True)
+def _out(g: ProGame, boards: bool = False) -> ProGameOut:
+    out = ProGameOut.model_validate(g, from_attributes=True)
+    if boards:
+        b = chess.Board()
+        try:
+            for i, san in enumerate(g.moves.split(), start=1):
+                if g.novelty_ply == i:
+                    out.novelty_fen = b.fen()
+                    out.novelty_san = san
+                b.push_san(san)
+        except ValueError:
+            return out
+        out.fen = b.fen()
+    return out
+
+
+@lru_cache
+def famous_games() -> list[dict]:
+    return json.loads((Path(__file__).resolve().parents[2] / "data" / "famous-games.json").read_text(encoding="utf8"))
+
+
+def _numbered(sans: list[str]) -> str:
+    return " ".join(f"{i // 2 + 1}. {m}" if i % 2 == 0 else m for i, m in enumerate(sans))
+
+
+@router.get("/api/pro-games/famous", response_model=list[FamousGameOut])
+async def famous(lang: Annotated[Literal["id", "en"], Query()] = "id"):
+    """Well-known historical games, kept in the repository (game scores are facts)."""
+    out = []
+    for g in famous_games():
+        tags = "\n".join(f'[{k} "{v}"]' for k, v in (("Event", g["event"]), ("Site", g["site"]), ("Date", g["date"]), ("White", g["white"]), ("Black", g["black"]), ("Result", g["result"])))
+        pgn = f"{tags}\n\n{_numbered(g['moves'])} {g['result']}\n"
+        out.append(FamousGameOut(slug=g["slug"], name=g[f"name_{lang}"], white=g["white"], black=g["black"], event=g["event"], site=g["site"], date=g["date"], result=g["result"], ply_count=g["ply_count"], fen=g["fen"], pgn=pgn))
+    return out
 
 
 @router.get("/api/pro-games", response_model=ProGameList)
@@ -88,8 +142,10 @@ async def list_games(
     year_to: Annotated[int | None, Query(ge=1400, le=2100)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+    sort: Annotated[Literal["strength", "recent", "novelty"], Query()] = "strength",
+    boards: bool = False,
 ):
-    """Strongest games first (by the lower of the two ratings), then newest."""
+    """strength: strongest first (by the lower rating); recent: newest first; novelty: newest games with a novelty."""
     q = select(ProGame)
     if opening:
         q = q.where(ProGame.opening_slug == opening)
@@ -103,8 +159,14 @@ async def list_games(
     if year_to:
         q = q.where(ProGame.year <= year_to)
     strength = func.least(func.coalesce(ProGame.white_elo, 0), func.coalesce(ProGame.black_elo, 0))
-    rows = (await db.scalars(q.order_by(strength.desc(), ProGame.date.desc(), ProGame.id).offset(offset).limit(limit + 1))).all()
-    return ProGameList(games=[_out(g) for g in rows[:limit]], has_more=len(rows) > limit)
+    if sort == "novelty":
+        q = q.where(ProGame.novelty_ply.is_not(None)).order_by(ProGame.date.desc(), strength.desc(), ProGame.id.desc())
+    elif sort == "recent":
+        q = q.order_by(ProGame.date.desc(), strength.desc(), ProGame.id.desc())
+    else:
+        q = q.order_by(strength.desc(), ProGame.date.desc(), ProGame.id)
+    rows = (await db.scalars(q.offset(offset).limit(limit + 1))).all()
+    return ProGameList(games=[_out(g, boards) for g in rows[:limit]], has_more=len(rows) > limit)
 
 
 @router.get("/api/pro-games/{game_id}", response_model=ProGameDetail)

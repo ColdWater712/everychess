@@ -259,9 +259,7 @@ export function Blindfold() {
         t={t}
         current="blindfold"
         lang={settings.lang}
-        level={settings.level}
         onLang={(l) => update({ lang: l })}
-        onLevel={(l) => update({ level: l })}
         skipTo="#play"
         skipLabel={t.skip}
       />

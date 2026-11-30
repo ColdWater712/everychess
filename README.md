@@ -107,6 +107,19 @@ python -m app.progames prune --min-games 2
 
 **Lisensi data.** Database ini tidak berisi partai bawaan. Sumber gratis terbesar adalah [TWIC](https://theweekinchess.com/twic), dengan lebih dari 4 juta partai sejak 1994. TWIC gratis hanya untuk pemakaian pribadi ("all rights reserved"), jadi impor TWIC ke situs publik perlu izin dari pengelolanya. Kapasitas juga perlu diperhitungkan: paket gratis Neon hanya 1 GB, sedangkan satu juta partai memakan sekitar 500 MB ditambah pohon opening. Untuk paket gratis, impor subset dengan `--min-elo 2500` dan jalankan `prune`.
 
+## Fitur tahap 4e: panduan opening, profil, dan halaman partai
+
+- **Panduan opening** (`/openings/guide`, sub-bab dari Opening): untuk tiap variasi, panduan bagi Putih dan Hitam tentang rencana, menyerang, bertahan, pengembangan buah, struktur bidak, dan jalannya partai.
+  - Faktanya dihitung kode dari posisi: pusat terbuka atau tertutup, rantai bidak beserta dasarnya, kolom terbuka dan setengah terbuka, bidak terisolasi dan dobel, ruang, buah yang belum keluar, dan rokade.
+  - Fakta lain berasal dari lanjutan Stockfish dan, bila database berisi, dari partai profesional: petak favorit tiap buah 20 langkah setelah variasi, sisi rokade, terobosan bidak yang lazim, dan skor.
+  - Teks AI diverifikasi seperti penjelasan langkah. Tanpa AI tersedia panduan templat dari fakta yang sama.
+  - `python -m app.openings explain --guide` mengisi panduan AI untuk semua variasi.
+- **Profil** (`/profile`): pilihan kemampuan (Pemula, Lanjutan, Master) dipindah dari menu atas ke sini, bersama bahasa, nama, akun Lichess dan Chess.com, rating puzzle, dan partai tersimpan.
+- **Halaman Partai**: kartu dengan papan mini, pemain, hasil, dan turnamen untuk tiga bagian.
+  - Partai terkenal: enam partai klasik di `backend/data/famous-games.json`, setiap langkahnya divalidasi.
+  - Novelty terbaru: langkah baru di posisi yang sudah ada di database, dideteksi saat impor mulai langkah ke-8. Papan mini menampilkan posisi sebelum novelty.
+  - Partai terbaru.
+
 ## Arsitektur
 
 ```
@@ -179,6 +192,9 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `backend/app/puzzles.py`, `backend/app/routers/puzzles.py` | Impor dan API puzzle |
 | `src/components/ProGames.tsx` | Halaman partai, panel partai master, daftar partai |
 | `backend/app/progames.py`, `backend/app/routers/progames.py` | Importer PGN, pohon opening, dan API partai |
+| `src/components/OpeningGuide.tsx`, `backend/app/opening_guide.py` | Panduan opening: layar, fakta, dan penulis |
+| `src/components/Profile.tsx` | Profil dan pengaturan |
+| `src/components/MiniBoard.tsx` | Papan mini statis untuk kartu partai |
 | `src/components/Blindfold.tsx` | Latihan blindfold melawan engine |
 | `scripts/build-openings.mjs` | Menyalin data opening ke `public/data` saat dev/build |
 

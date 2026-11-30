@@ -140,7 +140,26 @@ def make_identifier():
     return identify
 
 
+MIN_NOVELTY_PLY = 8
+
+
+def find_novelties(rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int, str]]], known: set[tuple[int, str]], known_keys: set[int], max_ply: int) -> None:
+    """Marks, oldest game first, the first new move played in a position that was already known."""
+    for r in sorted(rows, key=lambda r: r["date"]):
+        r["novelty_ply"] = None
+        for ply, (key, move) in enumerate(pairs[r["hash"]][:max_ply], start=1):
+            if (key, move) in known:
+                continue
+            if ply >= MIN_NOVELTY_PLY and key in known_keys and r["novelty_ply"] is None:
+                r["novelty_ply"] = ply
+            break
+        for key, move in pairs[r["hash"]][:max_ply]:
+            known.add((key, move))
+            known_keys.add(key)
+
+
 async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int, str]]], max_ply: int) -> int:
+    from sqlalchemy import select, update
     from sqlalchemy.dialects.postgresql import insert
 
     from .models import ExplorerMove, ProGame
@@ -148,10 +167,18 @@ async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int,
     if not rows:
         return 0
     inserted = set((await db.scalars(insert(ProGame).values(rows).on_conflict_do_nothing(index_elements=["hash"]).returning(ProGame.hash))).all())
+    new_rows = [r for r in rows if r["hash"] in inserted]
+    keys = list({k for r in new_rows for k, _ in pairs[r["hash"]][:max_ply]})
+    known: set[tuple[int, str]] = set()
+    for i in range(0, len(keys), 5000):
+        res = await db.execute(select(ExplorerMove.key, ExplorerMove.move).where(ExplorerMove.key.in_(keys[i : i + 5000])))
+        known.update((k, m) for k, m in res.all())
+    find_novelties(new_rows, pairs, known, {k for k, _ in known}, max_ply)
+    for r in new_rows:
+        if r["novelty_ply"]:
+            await db.execute(update(ProGame).where(ProGame.hash == r["hash"]).values(novelty_ply=r["novelty_ply"]))
     counts: dict[tuple[int, str], list[int]] = {}
-    for r in rows:
-        if r["hash"] not in inserted:
-            continue
+    for r in new_rows:
         col = {"1-0": 0, "1/2-1/2": 1, "0-1": 2}[r["result"]]
         for key, move in pairs[r["hash"]][:max_ply]:
             c = counts.setdefault((key, move), [0, 0, 0])

@@ -201,6 +201,8 @@ class ProGame(Base):
     eco: Mapped[str | None] = mapped_column(String(3))
     opening_slug: Mapped[str | None] = mapped_column(String(120), index=True)
     ply_count: Mapped[int] = mapped_column(Integer)
+    # First ply that played a new move in a position already in the database, at import time
+    novelty_ply: Mapped[int | None] = mapped_column(Integer, index=True)
     moves: Mapped[str] = mapped_column(Text)  # SAN, space separated
     source: Mapped[str] = mapped_column(String(60))
 

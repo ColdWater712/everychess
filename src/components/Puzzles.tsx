@@ -186,9 +186,7 @@ export function Puzzles() {
         t={t}
         current="puzzles"
         lang={settings.lang}
-        level={settings.level}
         onLang={(l) => update({ lang: l })}
-        onLevel={(l) => update({ level: l })}
         skipTo="#board"
         skipLabel={t.skip}
       />

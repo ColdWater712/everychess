@@ -8,6 +8,7 @@ import { Board } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { Topbar } from "./Topbar";
 import { ExplorerPanel, GameList } from "./ProGames";
+import { OpeningTabs } from "./OpeningGuide";
 import Link from "next/link";
 import { verbalScore } from "./EnginePanel";
 import { ApiError, api, type OpeningExplanation, type ProGame } from "@/lib/api";
@@ -150,12 +151,11 @@ export function Openings() {
         t={t}
         current="openings"
         lang={settings.lang}
-        level={settings.level}
         onLang={(l) => update({ lang: l })}
-        onLevel={(l) => update({ level: l })}
         skipTo="#board"
         skipLabel={t.skip}
       />
+      <OpeningTabs current="repertoire" slug={found?.exact ? current?.slug ?? null : null} t={t} />
       <main className="workspace" id="board" tabIndex={-1}>
         <h1 className="sr-only">{o.title}</h1>
         <div className="stage">

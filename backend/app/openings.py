@@ -227,6 +227,7 @@ def main() -> None:
     e.add_argument("--level", choices=["beginner", "advanced", "master"], action="append")
     e.add_argument("--limit", type=int, default=0, help="stop after this many model calls (free-tier daily budget)")
     e.add_argument("--rpm", type=float, default=8, help="model calls per minute")
+    e.add_argument("--guide", action="store_true", help="write opening guides instead of explanations")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO)
     if args.cmd == "build":
@@ -238,7 +239,10 @@ def main() -> None:
 
         asyncio.run(analyse(args.depth, get_settings().stockfish_path))
     else:
-        from .opening_explainer import batch
+        if args.guide:
+            from .opening_guide import batch
+        else:
+            from .opening_explainer import batch
 
         asyncio.run(batch(args.lang or ["id", "en"], args.level or ["advanced"], args.limit, args.rpm))
 

@@ -29,7 +29,12 @@ export type ProGame = {
   eco: string | null;
   opening_slug: string | null;
   ply_count: number;
+  novelty_ply?: number | null;
+  fen?: string | null;
+  novelty_fen?: string | null;
+  novelty_san?: string | null;
 };
+export type FamousGame = { slug: string; name: string; white: string; black: string; event: string; site: string; date: string; result: string; ply_count: number; fen: string; pgn: string };
 export type ProGameDetail = ProGame & { site: string; round: string; pgn: string };
 
 export type PuzzleData = { id: string; fen: string; moves: string[]; rating: number; themes: string[]; opening: string | null; game_url: string | null };
@@ -137,7 +142,8 @@ export const api = {
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
   explorer: (fen: string) => call<ExplorerData>("GET", `/api/explorer?fen=${encodeURIComponent(fen)}`),
-  proGames: (q: { opening?: string; player?: string; event?: string; year_from?: number; year_to?: number; limit?: number; offset?: number }) => {
+  famousGames: (lang: Lang) => call<FamousGame[]>("GET", `/api/pro-games/famous?lang=${lang}`),
+  proGames: (q: { opening?: string; player?: string; event?: string; year_from?: number; year_to?: number; limit?: number; offset?: number; sort?: "strength" | "recent" | "novelty"; boards?: boolean }) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") p.set(k, String(v));
     return call<{ games: ProGame[]; has_more: boolean }>("GET", `/api/pro-games?${p}`);
@@ -152,10 +158,27 @@ export const api = {
   },
   puzzle: (id: string) => call<PuzzleData>("GET", `/api/puzzles/${encodeURIComponent(id)}`),
   puzzleAttempt: (id: string, solved: boolean) => call<PuzzleAttempt>("POST", `/api/puzzles/${encodeURIComponent(id)}/attempt`, { solved }),
+  openingGuide: (slug: string, lang: Lang, level: Level) =>
+    call<OpeningGuide>("GET", `/api/openings/${encodeURIComponent(slug)}/guide?lang=${lang}&level=${level}`),
+  generateOpeningGuide: (slug: string, lang: Lang, level: Level) =>
+    call<OpeningGuide>("POST", `/api/openings/${encodeURIComponent(slug)}/guide?lang=${lang}&level=${level}`),
   openingExplanation: (slug: string, lang: Lang, level: Level) =>
     call<OpeningExplanation>("GET", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
   generateOpeningExplanation: (slug: string, lang: Lang, level: Level) =>
     call<OpeningExplanation>("POST", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
+};
+
+export type SideGuide = { plan: string; attack: string; defence: string; development: string; pawn_structure: string };
+export type OpeningGuide = {
+  key: string;
+  overview: string;
+  white: SideGuide;
+  black: SideGuide;
+  typical_play: string;
+  source: "ai" | "template";
+  model: string | null;
+  games: number;
+  can_generate: boolean;
 };
 
 export type OpeningExplanation = {
