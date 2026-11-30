@@ -263,7 +263,7 @@ export function Blindfold() {
         skipTo="#play"
         skipLabel={t.skip}
       />
-      <main className="workspace" id="play" tabIndex={-1}>
+      <main className="workspace" id="play" tabIndex={-1} data-setup={!game || undefined}>
         <h1 className="sr-only">{b.title}</h1>
         <div className="stage stage-solo">
           <div className="board-col">

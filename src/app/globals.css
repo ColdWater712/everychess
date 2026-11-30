@@ -660,7 +660,10 @@ button.move:hover { background: var(--surface-2); }
 @media (max-width: 1080px) {
   :root { --board: min(calc(100vw - 48px - 32px), 640px); }
   .workspace { grid-template-columns: 1fr; grid-template-areas: "stage" "side" "below"; justify-items: center; }
-  .side { position: static; max-height: none; width: calc(var(--board) + 32px); }
+  .workspace[data-setup] { grid-template-areas: "side" "stage" "below"; }
+  .workspace[data-setup] .board { touch-action: pan-y; }
+  .side { position: static; max-height: none; width: min(100%, calc(var(--board) + 32px)); }
+  .side-scroll { overflow-y: visible; overscroll-behavior: auto; }
   .movelist { max-height: 420px; }
 }
 
