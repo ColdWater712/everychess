@@ -1020,3 +1020,79 @@ a.btn { text-decoration: none; }
   /* The header spans the full width above the sidebar */
   html:not([data-sidebar="closed"]) .topbar { margin-left: calc(-1 * var(--sidenav-w)); }
 }
+
+/* ---------- Board preferences ---------- */
+html[data-board-theme="green"] { --sq-light: #eeeed2; --sq-dark: #769656; }
+html[data-board-theme="blue"] { --sq-light: #dee3e6; --sq-dark: #8ca2ad; }
+html[data-board-theme="slate"] { --sq-light: #c8c7c2; --sq-dark: #6f7380; }
+html[data-board-theme="marble"] { --sq-light: #ece8df; --sq-dark: #a89f91; }
+html[data-coords="off"] .coord { display: none; }
+html[data-last-move="off"] .sq-last::before { display: none; }
+html[data-legal-dots="off"] .sq-target::after, html[data-legal-dots="off"] .sq-capture::after { display: none; }
+.sq-premove::before { content: ""; position: absolute; inset: 0; background: rgb(228 94 82 / 0.38); }
+.piece-glyph {
+  display: grid; place-items: center; width: 100%; height: 100%; line-height: 1;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; font-size: calc(var(--board) / 8 * 0.78);
+  color: #fff; -webkit-text-stroke: 1.2px #1b1c1f; paint-order: stroke fill; user-select: none;
+}
+.piece-glyph[data-color="b"] { color: #1b1c1f; -webkit-text-stroke: 0.6px #1b1c1f; }
+.drag-ghost { display: block; }
+.miniboard .piece-glyph { position: absolute; inset: 0; font-size: 10.5px; -webkit-text-stroke-width: 0.6px; }
+.tile-board .miniboard .piece-glyph { font-size: clamp(14px, 2.2vw, 26px); }
+.promo-btn .piece-glyph { font-size: calc(var(--board) / 8 * 0.7); }
+
+/* ---------- Settings ---------- */
+.settings-note { min-height: 1.4em; color: var(--c-best); }
+.settings-board { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.settings-preview .miniboard { width: 200px; border-radius: var(--r-md); }
+.settings-preview .miniboard .piece-glyph { font-size: 21px; }
+.settings-board-options { display: grid; gap: 12px; }
+.theme-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-swatch { position: relative; display: grid; justify-items: center; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.theme-swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.theme-swatch:has(input:checked) { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.theme-swatch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swatch-squares { width: 40px; height: 40px; border-radius: 4px; background: conic-gradient(var(--a) 0 25%, var(--b) 0 50%, var(--a) 0 75%, var(--b) 0) 0 0 / 20px 20px; }
+.theme-swatch[data-swatch="wood"] { --a: #ead9bb; --b: #b38a5e; }
+.theme-swatch[data-swatch="green"] { --a: #eeeed2; --b: #769656; }
+.theme-swatch[data-swatch="blue"] { --a: #dee3e6; --b: #8ca2ad; }
+.theme-swatch[data-swatch="slate"] { --a: #c8c7c2; --b: #6f7380; }
+.theme-swatch[data-swatch="marble"] { --a: #ece8df; --b: #a89f91; }
+.pref-row { min-height: 32px; }
+.volume input { width: min(320px, 100%); accent-color: var(--accent); }
+
+/* ---------- Coaches ---------- */
+.coach-avatar {
+  flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 600; letter-spacing: 0.02em;
+  color: #0d1a28; background: var(--coach, var(--accent));
+}
+.coach-avatar[data-coach="attacker"] { --coach: #e78d3e; }
+.coach-avatar[data-coach="defender"] { --coach: #74b360; }
+.coach-avatar[data-coach="positional"] { --coach: #6aa6e6; }
+.coach-avatar[data-coach="theory"] { --coach: #b79be0; }
+.coach-avatar[data-coach="opening"] { --coach: #e2b84d; }
+.coach-avatar[data-coach="endgame"] { --coach: #9fb3c8; }
+.coach-avatar[data-coach="tactician"] { --coach: #e45e52; color: #fff; }
+.coach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.coach-grid-compact { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.coach-card { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); cursor: pointer; }
+.coach-card input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.coach-card:hover { border-color: var(--line-strong); }
+.coach-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.coach-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.coach-card-text { display: grid; gap: 2px; min-width: 0; }
+.coach-name { font-weight: 600; font-size: 14px; }
+.coach-style { font-weight: 400; color: var(--text-2); }
+.coach-select { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.coach-select select { flex: 1; min-width: 0; height: 36px; }
+.coach-bubble { display: flex; gap: 10px; align-items: flex-start; }
+.coach-bubble-text { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); font-size: 14px; line-height: 1.5; }
+.coach-bubble-text strong { font-weight: 600; }
+.sidenav-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) { .settings-board { grid-template-columns: 1fr; } }
+.section-coach { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.coach-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.coach-log li { display: flex; gap: 8px; align-items: flex-start; }
+.coach-log li[data-who="you"] { justify-content: flex-end; }
+.you-move { padding: 4px 10px; border-radius: var(--r-md); background: var(--accent-soft); font-size: 13.5px; }
+.vs-coach .coach-select { margin-bottom: 4px; }

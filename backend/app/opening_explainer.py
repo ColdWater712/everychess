@@ -17,12 +17,14 @@ import chess
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from .coaches import persona, tip
 from .explainer import LLM, SAN_RE, Explanation
 from .openings import all_openings, by_slug, opening_facts
 
 log = logging.getLogger("everychess.opening_explainer")
 
-PROMPT_VERSION = "o1"
+PROMPT_VERSION = "o2"
+COACH = "opening"  # the Openings section always uses the opening master
 
 SCHEMA = {
     "type": "object",
@@ -118,7 +120,7 @@ async def explain_opening(llm: LLM | None, facts: dict[str, Any], lang: str, lev
         prompt = user_prompt(facts, lang, level)
         for attempt in range(2):
             try:
-                out = await llm.complete(SYSTEM, prompt, SCHEMA)
+                out = await llm.complete(persona(SYSTEM, COACH), prompt, SCHEMA)
             except Exception:
                 log.exception("opening explainer call failed")
                 break
@@ -129,7 +131,11 @@ async def explain_opening(llm: LLM | None, facts: dict[str, Any], lang: str, lev
                 return Explanation(out["summary"].strip(), out["explanation"].strip(), None, out["lesson"].strip(), "ai", llm.model)
             log.info("opening explanation rejected (attempt %d): %s", attempt + 1, problems)
             prompt += "\n\nYour previous answer was rejected because: " + "; ".join(problems) + ". Answer again using only the facts."
-    return template(facts, lang)
+    e = template(facts, lang)
+    t = tip(COACH, lang)
+    if t:
+        e.lesson = f"{e.lesson} {t}"
+    return e
 
 
 # ---------- template ----------

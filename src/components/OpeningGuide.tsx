@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Board } from "./Board";
 import { Topbar } from "./Topbar";
+import { SectionCoach } from "./CoachPicker";
 import { ApiError, api, type OpeningGuide as Guide } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { loadRepertoire, numbered, search, type Repertoire } from "@/lib/openings";
@@ -174,6 +175,7 @@ export function OpeningGuide() {
                   ))}
                 </fieldset>
               </div>
+              <SectionCoach id="opening" lang={settings.lang} label={t.coach.fixed} />
               {!guide && (
                 <p className="engine-note">
                   <LoaderCircle className="spin" size={16} aria-hidden="true" /> {t.explain.asking}

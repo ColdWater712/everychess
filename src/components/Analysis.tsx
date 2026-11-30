@@ -12,6 +12,8 @@ import { ImportDialog } from "./ImportDialog";
 import { MoveList } from "./MoveList";
 import { Review } from "./Review";
 import { Topbar } from "./Topbar";
+import { CoachPanel } from "./CoachPanel";
+import { usePrefs } from "@/lib/prefs";
 import { setUser as shareUser } from "@/lib/user";
 import Link from "next/link";
 import { identify, loadRepertoire, type Repertoire } from "@/lib/openings";
@@ -102,6 +104,7 @@ function terminalEval(fen: string): PositionEval | null {
 
 export function Analysis() {
   const [settings, setSettings] = useState<Settings>({ lang: "id", level: "advanced", engineOn: true });
+  const [prefs, setPrefs] = usePrefs();
   const [tree, setTree] = useState<GameTree>(() => emptyTree());
   const [currentId, setCurrentId] = useState<string>(tree.rootId);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
@@ -463,12 +466,12 @@ export function Analysis() {
 
   // Arrows: the engine's first moves, strongest drawn heaviest
   const arrows: Arrow[] = useMemo(() => {
-    if (!liveUpdate || gameOver) return [];
+    if (!liveUpdate || gameOver || !prefs.engineArrows) return [];
     const lines = settings.level === "beginner" ? liveUpdate.lines.slice(0, 1) : liveUpdate.lines.slice(0, 3);
     return lines
       .filter((l) => l.pv[0])
       .map((l, i) => ({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), weight: i === 0 ? 1 : 0.45 - i * 0.1 }));
-  }, [liveUpdate, gameOver, settings.level]);
+  }, [liveUpdate, gameOver, settings.level, prefs.engineArrows]);
 
   const reviewOfCurrent = reviewsShown[node.id];
   const parent = node.parent ? tree.nodes[node.parent] : null;
@@ -578,6 +581,10 @@ export function Analysis() {
             t={t}
           />
 
+          {settings.engineOn && !gameOver && (
+            <CoachPanel fen={node.fen} update={liveUpdate} coach={prefs.coach} onCoach={(id) => setPrefs({ coach: id })} onPlay={playUci} lang={settings.lang} t={t} />
+          )}
+
           {reviewOfCurrent && parent && node.uci && (
             <section className="verdict" data-class={reviewOfCurrent.classification} aria-live="polite">
               <p className="verdict-head">
@@ -587,7 +594,7 @@ export function Analysis() {
                 <span className="verdict-move">{moveLabel(node)}</span>
                 <span className="verdict-class">{t.classes[reviewOfCurrent.classification]}</span>
               </p>
-              {!explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`] && (
+              {!explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}:${prefs.coach}`] && (
               <p className="verdict-text">
                 {reviewOfCurrent.classification === "best"
                   ? t.explain.best(node.san!)
@@ -611,13 +618,14 @@ export function Analysis() {
               )}
               {line.some((n) => n.id === node.id) && (
                 <Explain
+                  coach={prefs.coach}
                   key={node.id}
                   analysisId={!stale && review.source === "server" ? (review.analysisId ?? null) : null}
                   ply={line.findIndex((n) => n.id === node.id)}
                   lang={settings.lang}
                   level={settings.level}
-                  cached={explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`]}
-                  onResult={(e) => setExplanations((m) => ({ ...m, [`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}`]: e }))}
+                  cached={explanations[`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}:${prefs.coach}`]}
+                  onResult={(e) => setExplanations((m) => ({ ...m, [`${review.analysisId}:${node.id}:${settings.lang}:${settings.level}:${prefs.coach}`]: e }))}
                   onServerRun={runServerReview}
                   serverBusy={server.status !== "idle"}
                   t={t}

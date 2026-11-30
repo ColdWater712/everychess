@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
+from ..coaches import CoachId
 from ..config import get_settings
 from ..deps import CurrentUser, Db
 from ..explainer import PROMPT_VERSION, explain
@@ -24,6 +25,7 @@ class ExplainIn(BaseModel):
     ply: int = Field(ge=1)
     lang: Literal["id", "en"] | None = None
     level: Literal["beginner", "advanced", "master"] | None = None
+    coach: CoachId | None = None
 
 
 class ExplanationOut(BaseModel):
@@ -76,7 +78,7 @@ async def explain_move(body: ExplainIn, user: CurrentUser, db: Db):
 
     llm = get_llm()
     model = llm.model if llm else "template"
-    raw = "|".join([prev.fen, cur.move_uci, lang, level, job.engine_version or "", str(job.depth), PROMPT_VERSION, model])
+    raw = "|".join([prev.fen, cur.move_uci, lang, level, job.engine_version or "", str(job.depth), PROMPT_VERSION, model, body.coach or ""])
     key = hashlib.sha256(raw.encode()).hexdigest()
 
     cached = await db.get(Explanation, key)
@@ -103,7 +105,7 @@ async def explain_move(body: ExplainIn, user: CurrentUser, db: Db):
         cur.classification,
         cur.loss,
     )
-    result = await explain(llm, before, facts, lang, level)
+    result = await explain(llm, before, facts, lang, level, body.coach)
 
     row = {
         "cache_key": key,

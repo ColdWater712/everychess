@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "./Board";
 import { Topbar } from "./Topbar";
+import { VsCoach } from "./VsCoach";
 import { ApiError, api, type OnlineGame, type PlayOptions } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { useSharedSettings } from "@/lib/settings";
@@ -230,13 +231,49 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
   const [confirmResign, setConfirmResign] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const version = useRef(-1);
-
-  const accept = useCallback((g: OnlineGame) => {
-    if (g.version < version.current) return;
-    version.current = g.version;
-    setGame(g);
-    setReceived(Date.now());
+  type Premove = { from: string; to: string; promotion?: string } | null;
+  const [premove, setPremoveState] = useState<Premove>(null);
+  const premoveRef = useRef<Premove>(null);
+  const setPremove = useCallback((m: Premove) => {
+    premoveRef.current = m;
+    setPremoveState(m);
   }, []);
+
+  // When the opponent has moved, a queued premove is played at once if it is still legal
+  const playPremove = useCallback((g: OnlineGame) => {
+    const pm = premoveRef.current;
+    if (!pm || g.status !== "active" || g.you !== g.turn) return;
+    setPremove(null);
+    const c = new Chess();
+    g.moves.forEach((u) => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }));
+    let mv;
+    try {
+      mv = c.move(pm);
+    } catch {
+      return;
+    }
+    const uci = mv.from + mv.to + (mv.promotion ?? "");
+    setGame({ ...g, moves: [...g.moves, uci], fen: c.fen(), turn: g.turn === "white" ? "black" : "white" });
+    api.onlineMove(id, uci, g.version).then(
+      (r) => {
+        version.current = Math.max(version.current, r.version);
+        setGame(r);
+        setReceived(Date.now());
+      },
+      () => {},
+    );
+  }, [id, setPremove]);
+
+  const accept = useCallback(
+    (g: OnlineGame) => {
+      if (g.version < version.current) return;
+      version.current = g.version;
+      setGame(g);
+      setReceived(Date.now());
+      playPremove(g);
+    },
+    [playPremove],
+  );
 
   // Long-poll for changes while the game is on
   useEffect(() => {
@@ -349,7 +386,15 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
       <div className="stage stage-solo">
         <div className="board-col">
           <PlayerRow name={game[top].name} rating={game[top].rating} delta={game[top].delta} ms={clock(top)} active={game.running && game.turn === top} low={clock(top) < 10000} you={false} t={t} />
-          <Board fen={chess.fen()} orientation={orientation} lastMove={last} arrows={[]} onMove={onMove} t={t} />
+          <Board
+            fen={chess.fen()}
+            orientation={orientation}
+            lastMove={last}
+            arrows={[]}
+            onMove={onMove}
+            t={t}
+            premove={you && active ? { color: you === "white" ? "w" : "b", queued: premove, onSet: setPremove } : undefined}
+          />
           <PlayerRow
             name={game[orientation].name}
             rating={game[orientation].rating}
@@ -465,28 +510,48 @@ export function Play() {
   const t = DICTS[settings.lang];
   const params = useSearchParams();
   const gameId = params.get("game");
+  const mode = params.get("mode");
   const { status, user } = useUser();
 
   return (
     <>
       <Topbar t={t} current="play" lang={settings.lang} onLang={(l) => update({ lang: l })} skipTo="#play" skipLabel={t.skip} />
+      {!gameId && (
+        <nav className="subtabs" aria-label={t.play.title}>
+          <Link href="/play" aria-current={mode !== "coach" ? "page" : undefined}>
+            {t.play.title}
+          </Link>
+          <Link href="/play?mode=coach" aria-current={mode === "coach" ? "page" : undefined}>
+            {t.coach.vs}
+          </Link>
+        </nav>
+      )}
       <main className={gameId ? "" : "page"} id="play" tabIndex={-1}>
-        {status === "loading" && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
-        {status === "ready" && !user && (
-          <section className="panel play-signin">
-            <h1 className="families-title">{t.play.title}</h1>
-            <p>{t.play.signIn}</p>
-            <div className="bf-row">
-              <Link className="btn btn-primary" href={`/login?next=${encodeURIComponent(gameId ? `/play?game=${gameId}` : "/play")}`}>
-                <LogIn size={16} aria-hidden="true" /> {t.account.signIn}
-              </Link>
-              <Link className="btn btn-quiet" href="/register?next=/play">
-                {t.account.signUp}
-              </Link>
-            </div>
-          </section>
+        {mode === "coach" && !gameId ? (
+          <VsCoach t={t} lang={settings.lang} />
+        ) : (
+          <>
+            {status === "loading" && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
+            {status === "ready" && !user && (
+              <section className="panel play-signin">
+                <h1 className="families-title">{t.play.title}</h1>
+                <p>{t.play.signIn}</p>
+                <div className="bf-row">
+                  <Link className="btn btn-primary" href={`/login?next=${encodeURIComponent(gameId ? `/play?game=${gameId}` : "/play")}`}>
+                    <LogIn size={16} aria-hidden="true" /> {t.account.signIn}
+                  </Link>
+                  <Link className="btn btn-quiet" href="/register?next=/play">
+                    {t.account.signUp}
+                  </Link>
+                  <Link className="btn btn-quiet" href="/play?mode=coach">
+                    {t.coach.vs}
+                  </Link>
+                </div>
+              </section>
+            )}
+            {user && (gameId ? <LiveGame key={gameId} id={gameId} t={t} /> : <Lobby t={t} initialTc={params.get("tc")} />)}
+          </>
         )}
-        {user && (gameId ? <LiveGame key={gameId} id={gameId} t={t} /> : <Lobby t={t} initialTc={params.get("tc")} />)}
       </main>
     </>
   );

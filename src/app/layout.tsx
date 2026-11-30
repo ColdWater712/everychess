@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { PREFS_BOOT } from "@/lib/prefsBoot";
 
 const uiFont = Figtree({ variable: "--font-sans", subsets: ["latin"] });
 const numFont = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
@@ -25,8 +26,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={`${uiFont.variable} ${numFont.variable}`} suppressHydrationWarning>
       <head>
-        {/* Restores a hidden sidebar before the first paint, so the page does not jump */}
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('ec:sidebar')==='closed')document.documentElement.dataset.sidebar='closed'}catch(e){}" }} />
+        {/* Restores the board look and a hidden sidebar before the first paint, so nothing jumps */}
+        <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT }} />
       </head>
       <body>{children}</body>
     </html>

@@ -156,6 +156,21 @@ python -m app.progames prune --min-games 2
 
 **Dashboard** kini dibuka dengan sapaan sesuai jam di perangkat ("Selamat sore, nama"), diikuti rating bullet, blitz, rapid, dan puzzle. Main online menjadi aksi utama di kolom aksi cepat.
 
+## Fitur tahap 4i: pengaturan, coach, dan main lawan coach
+
+- **Sidebar:** logo EveryChess, dengan **Pengaturan** dan **Profil** di bagian bawah.
+- **Pengaturan** (`/settings`, disimpan di browser sebagai `ec:prefs`):
+  - Warna papan (kayu, hijau, biru, batu, marmer) dan gaya bidak (klasik atau simbol).
+  - Koordinat, sorotan langkah terakhir, titik langkah legal, dan panah engine.
+  - Premove, promosi otomatis ke menteri, suara langkah dengan volume (dibuat dengan Web Audio, tanpa berkas suara), coach bawaan, dan kemampuan.
+  - Tampilan papan diterapkan sebelum halaman pertama kali digambar.
+- **Coach** (`src/lib/coaches.ts`, `backend/app/coaches.py`): Rafa (penyerang agresif), Bima (bertahan solid), Sari (master posisional), Prof. Hadi (ahli teori), Dewi (master opening), Pak Tono (master endgame), dan Kilat (ahli taktik).
+  - Coach tidak pernah memainkan langkah yang jauh lebih buruk dari pilihan terbaik Stockfish. Dari kandidat yang masih dalam batas, ia memilih yang paling sesuai gayanya: skak dan serangan ke raja, keamanan raja, perkembangan dan pusat, teori dari repertoire, aktivitas raja dan bidak bebas di endgame, atau langkah paksa.
+  - Di papan analisis, coach pilihan (bisa diganti kapan saja) menyarankan langkah beserta alasannya, dan penjelasan langkah memakai suaranya: persona ditambahkan ke prompt AI, dan templatnya memberi saran gaya coach.
+  - Halaman Opening dan Panduan opening selalu memakai Dewi (master opening), sedangkan Puzzle memakai Kilat (ahli taktik).
+- **Main lawan coach** (`/play?mode=coach`, tanpa akun): pilih coach, kekuatan (sekitar 1000 sampai penuh), dan warna. Coach bermain dengan gayanya, berkomentar setelah tiap langkah Anda (penilaian langkah, saran gaya, dan langkah terbaik bila langkah Anda kurang tepat), memberi saran bila diminta, dan partainya bisa dibuka di papan analisis.
+- **Premove di partai online:** siapkan satu langkah saat giliran lawan. Langkah itu dimainkan otomatis bila masih legal.
+
 ## Arsitektur
 
 ```

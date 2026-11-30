@@ -1,12 +1,12 @@
 "use client";
 
-import { BookOpen, Database, EyeOff, LayoutDashboard, LogIn, Microscope, PanelLeft, Puzzle, Swords, UserRound, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Database, EyeOff, LayoutDashboard, LogIn, Microscope, PanelLeft, Puzzle, Settings, Swords, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Dict, Lang } from "@/lib/i18n";
 import { useUser } from "@/lib/user";
 
-export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth";
+export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
 
 const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => string }[] = [
   { id: "dashboard", href: "/dashboard", icon: LayoutDashboard, label: (t) => t.home.nav },
@@ -17,6 +17,16 @@ const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => 
   { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
   { id: "blindfold", href: "/blindfold", icon: EyeOff, label: (t) => t.navBlindfold },
 ];
+
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="0" y="0" width="8" height="8" />
+      <rect x="8" y="8" width="8" height="8" />
+      <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
+    </svg>
+  );
+}
 
 /** Wide screens show the sidebar beside the page; narrower ones open it as a drawer over the page. */
 const WIDE = "(min-width: 1080px)";
@@ -137,11 +147,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
               <PanelLeft size={18} aria-hidden="true" />
             </button>
             <Link className="brand" href="/dashboard">
-              <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="0" y="0" width="8" height="8" />
-                <rect x="8" y="8" width="8" height="8" />
-                <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
-              </svg>
+              <BrandMark />
               EveryChess
             </Link>
           </div>
@@ -196,7 +202,10 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
       >
         <div className="sidenav-sheet">
           <div className="sidenav-head">
-            <span className="brand">EveryChess</span>
+            <Link className="brand" href="/dashboard" onClick={() => closeDrawer(false)}>
+              <BrandMark />
+              EveryChess
+            </Link>
             <button type="button" className="icon-btn sidenav-close" aria-label={t.navClose} onClick={() => closeDrawer()}>
               <X size={18} aria-hidden="true" />
             </button>
@@ -210,6 +219,20 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
                 </Link>
               </li>
             ))}
+          </ul>
+          <ul className="sidenav-list sidenav-foot">
+            <li>
+              <Link href="/settings" aria-current={current === "settings" ? "page" : undefined} onClick={() => closeDrawer(false)}>
+                <Settings size={18} aria-hidden="true" />
+                <span>{t.settings.title}</span>
+              </Link>
+            </li>
+            <li>
+              <Link href={user ? "/profile" : "/login"} aria-current={current === "profile" ? "page" : undefined} onClick={() => closeDrawer(false)}>
+                <UserRound size={18} aria-hidden="true" />
+                <span>{user ? user.display_name : t.account.signIn}</span>
+              </Link>
+            </li>
           </ul>
         </div>
       </nav>

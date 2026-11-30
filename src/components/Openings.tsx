@@ -9,6 +9,7 @@ import { EvalBar } from "./EvalBar";
 import { Topbar } from "./Topbar";
 import { ExplorerPanel, GameList } from "./ProGames";
 import { OpeningTabs } from "./OpeningGuide";
+import { SectionCoach } from "./CoachPicker";
 import Link from "next/link";
 import { verbalScore } from "./EnginePanel";
 import { ApiError, api, type OpeningExplanation, type ProGame } from "@/lib/api";
@@ -297,6 +298,7 @@ export function Openings() {
               <h3 id="opening-expl" className="panel-label">
                 {o.explanation}
               </h3>
+              <SectionCoach id="opening" lang={settings.lang} label={t.coach.fixed} />
               {!explanation && (
                 <p className="engine-note">
                   <LoaderCircle className="spin" size={16} aria-hidden="true" /> {t.explain.asking}

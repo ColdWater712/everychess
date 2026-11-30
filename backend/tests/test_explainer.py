@@ -88,3 +88,21 @@ def test_template_mentions_only_fact_moves():
         t = template(f, lang)
         out = {"summary": t.summary, "explanation": t.explanation, "better_move": t.better_move, "lesson": t.lesson, "motifs_used": []}
         assert violations(b, f, out) == []
+
+
+class SystemSpy(FakeLLM):
+    async def complete(self, system, user, schema):
+        self.system = system
+        return await super().complete(system, user, schema)
+
+
+@aio
+async def test_coach_persona_shapes_prompt_and_template():
+    b, f = scholar()
+    spy = SystemSpy([GOOD])
+    await explain(spy, b, f, "en", "advanced", coach="attacker")
+    assert "COACH PERSONA" in spy.system and "Rafa" in spy.system
+    e = await explain(None, b, f, "id", "beginner", coach="defender")
+    assert e.source == "template" and "Bima" in e.lesson
+    e = await explain(None, b, f, "id", "beginner")
+    assert "Bima" not in e.lesson

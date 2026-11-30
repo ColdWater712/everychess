@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
 import { Topbar } from "./Topbar";
+import { SectionCoach } from "./CoachPicker";
 import { ApiError, api, type PuzzleData, type User } from "@/lib/api";
 import { DICTS } from "@/lib/i18n";
 import { THEME_GROUPS, localRating, themeHint, themeLabel } from "@/lib/puzzleThemes";
@@ -229,6 +230,7 @@ export function Puzzles() {
               </span>
             </div>
             {!user && <p className="verdict-note">{z.ratingLocal}</p>}
+            <SectionCoach id="tactician" lang={settings.lang} label={t.coach.fixed} />
             <label className="field-group">
               <span className="panel-label">{z.theme}</span>
               <select

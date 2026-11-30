@@ -4,6 +4,7 @@ import { LoaderCircle, MessageSquareText, Server, ThumbsDown, ThumbsUp } from "l
 import { useState } from "react";
 import { ApiError, api, type MoveExplanation } from "@/lib/api";
 import type { Level } from "@/lib/accounts";
+import type { CoachId } from "@/lib/coaches";
 import type { Dict, Lang } from "@/lib/i18n";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   ply: number;
   lang: Lang;
   level: Level;
+  coach: CoachId;
   cached: MoveExplanation | undefined;
   onResult: (e: MoveExplanation) => void;
   onServerRun: () => void;
@@ -19,7 +21,7 @@ type Props = {
   t: Dict;
 };
 
-export function Explain({ analysisId, ply, lang, level, cached, onResult, onServerRun, serverBusy, t }: Props) {
+export function Explain({ analysisId, ply, lang, level, coach, cached, onResult, onServerRun, serverBusy, t }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vote, setVote] = useState<Record<string, 1 | -1>>({});
@@ -40,7 +42,7 @@ export function Explain({ analysisId, ply, lang, level, cached, onResult, onServ
     setBusy(true);
     setError(null);
     try {
-      onResult(await api.explain({ analysis_id: analysisId!, ply, lang, level }));
+      onResult(await api.explain({ analysis_id: analysisId!, ply, lang, level, coach }));
     } catch (e) {
       setError(t.account.errors[e instanceof ApiError ? e.code : "error"] ?? t.account.errors.error);
     } finally {

@@ -2,8 +2,10 @@
 
 import { Chess, type Square } from "chess.js";
 import { X } from "lucide-react";
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Dict } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
+import { playSound } from "@/lib/sound";
 
 const FILES = "abcdefgh";
 
@@ -16,7 +18,39 @@ type Props = {
   arrows: Arrow[];
   onMove: (m: { from: string; to: string; promotion?: string }) => void;
   t: Dict;
+  /** Lets this colour queue one move while the opponent is to move */
+  premove?: { color: "w" | "b"; queued: { from: string; to: string } | null; onSet: (m: { from: string; to: string; promotion?: string } | null) => void };
 };
+
+const GLYPHS: Record<string, string> = { wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙", bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟" };
+
+function PieceImage({ code, glyph, className }: { code: string; glyph: boolean; className?: string }) {
+  if (glyph)
+    return (
+      <span className={`${className ?? "piece"} piece-glyph`} data-color={code[0]} aria-hidden="true">
+        {GLYPHS[code]}
+      </span>
+    );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/pieces/${code}.svg`} alt="" draggable={false} className={className} />;
+}
+
+/** Squares a piece could reach if it were its side's turn; used for premoves. */
+function reachable(fen: string, from: string, color: "w" | "b"): Set<string> {
+  const parts = fen.split(" ");
+  parts[1] = color;
+  parts[3] = "-";
+  try {
+    const c = new Chess(parts.join(" "));
+    return new Set(c.moves({ square: from as Square, verbose: true }).map((m) => m.to));
+  } catch {
+    return new Set();
+  }
+}
+
+function countPieces(fen: string) {
+  return fen.split(" ")[0].replace(/[^a-zA-Z]/g, "").length;
+}
 
 type Drag = { from: string; piece: string; x: number; y: number; size: number };
 
@@ -36,8 +70,23 @@ function squareCenter(sq: string, orientation: "white" | "black") {
   return { x: col + 0.5, y: row + 0.5 };
 }
 
-export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) {
+export function Board({ fen, orientation, lastMove, arrows, onMove, t, premove }: Props) {
   const chess = useMemo(() => new Chess(fen), [fen]);
+  const [prefs] = usePrefs();
+  const glyph = prefs.pieces === "glyph";
+  const offTurn = !!premove && prefs.premove && premove.color !== chess.turn();
+
+  // Sound for each new position that follows a move
+  const heard = useRef({ fen, lastMove });
+  useEffect(() => {
+    const prev = heard.current;
+    heard.current = { fen, lastMove };
+    if (prev.fen === fen || !lastMove || prev.lastMove === lastMove) return;
+    if (chess.isGameOver()) playSound("end");
+    else if (chess.inCheck()) playSound("check");
+    else if (countPieces(fen) < countPieces(prev.fen)) playSound("capture");
+    else playSound("move");
+  }, [fen, lastMove, chess]);
   const [selected, setSelected] = useState<string | null>(null);
   const [focusSq, setFocusSq] = useState<string>(orientation === "white" ? "e2" : "e7");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -54,8 +103,9 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
 
   const targets = useMemo(() => {
     if (!selected) return new Set<string>();
+    if (offTurn) return reachable(fen, selected, premove!.color);
     return new Set(chess.moves({ square: selected as Square, verbose: true }).map((m) => m.to));
-  }, [chess, selected]);
+  }, [chess, selected, offTurn, fen, premove]);
 
   const checkSquare = useMemo(() => {
     if (!chess.inCheck()) return null;
@@ -65,12 +115,26 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
   }, [chess]);
 
   const pieceAt = (sq: string) => chess.get(sq as Square);
-  const ownPiece = (sq: string) => pieceAt(sq)?.color === chess.turn();
+  const mover = offTurn ? premove!.color : chess.turn();
+  const ownPiece = (sq: string) => pieceAt(sq)?.color === mover;
 
   function tryMove(from: string, to: string) {
+    if (offTurn) {
+      if (!reachable(fen, from, premove!.color).has(to)) return false;
+      const p = pieceAt(from);
+      const promo = p?.type === "p" && (to[1] === "8" || to[1] === "1") ? "q" : undefined;
+      premove!.onSet({ from, to, promotion: promo });
+      setSelected(null);
+      return true;
+    }
     const legal = chess.moves({ square: from as Square, verbose: true }).filter((m) => m.to === to);
     if (!legal.length) return false;
     if (legal.some((m) => m.promotion)) {
+      if (prefs.autoQueen) {
+        onMove({ from, to, promotion: "q" });
+        setSelected(null);
+        return true;
+      }
       setPromotion({ from, to });
       return true;
     }
@@ -82,13 +146,16 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
   function activate(sq: string) {
     if (selected && selected !== sq && tryMove(selected, sq)) return;
     if (ownPiece(sq)) setSelected(selected === sq ? null : sq);
-    else setSelected(null);
+    else {
+      setSelected(null);
+      if (offTurn && premove?.queued) premove.onSet(null);
+    }
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>, sq: string) {
     if (e.button !== 0 || promotion) return;
     const p = pieceAt(sq);
-    if (!p || p.color !== chess.turn()) {
+    if (!p || p.color !== mover) {
       if (selected) activate(sq);
       return;
     }
@@ -176,6 +243,7 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
                 selected === sq ? "sq-selected" : "",
                 targets.has(sq) ? (p ? "sq-capture" : "sq-target") : "",
                 checkSquare === sq ? "sq-check" : "",
+                premove?.queued && (premove.queued.from === sq || premove.queued.to === sq) ? "sq-premove" : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -191,15 +259,7 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
                   onFocus={() => setFocusSq(sq)}
                   onPointerDown={(e) => onPointerDown(e, sq)}
                 >
-                  {code && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/pieces/${code}.svg`}
-                      alt=""
-                      draggable={false}
-                      className={drag?.from === sq ? "piece piece-lifted" : "piece"}
-                    />
-                  )}
+                  {code && <PieceImage code={code} glyph={glyph} className={drag?.from === sq ? "piece piece-lifted" : "piece"} />}
                   {col === 0 && <span className="coord coord-rank">{sq[1]}</span>}
                   {row === 7 && <span className="coord coord-file">{sq[0]}</span>}
                 </div>
@@ -241,7 +301,7 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
         {promotion && (
           <div className="promo" role="group" aria-label={t.promote}>
             {(["q", "r", "b", "n"] as const).map((p) => {
-              const code = chess.turn() + p.toUpperCase();
+              const code = mover + p.toUpperCase();
               return (
                 <button
                   key={p}
@@ -255,8 +315,7 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
                     setSelected(null);
                   }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/pieces/${code}.svg`} alt="" />
+                  <PieceImage code={code} glyph={glyph} />
                 </button>
               );
             })}
@@ -268,13 +327,9 @@ export function Board({ fen, orientation, lastMove, arrows, onMove, t }: Props) 
       </div>
 
       {drag && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/pieces/${drag.piece}.svg`}
-          alt=""
-          className="drag-ghost"
-          style={{ width: drag.size, height: drag.size, translate: `${drag.x - drag.size / 2}px ${drag.y - drag.size / 2}px` }}
-        />
+        <span className="drag-ghost" style={{ width: drag.size, height: drag.size, translate: `${drag.x - drag.size / 2}px ${drag.y - drag.size / 2}px` }}>
+          <PieceImage code={drag.piece} glyph={glyph} className="piece" />
+        </span>
       )}
     </div>
   );

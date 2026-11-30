@@ -18,12 +18,14 @@ from typing import Any
 
 import chess
 
+from .coaches import persona, tip
 from .explainer import LLM, SAN_RE
 from .openings import by_slug, evals, opening_facts
 
 log = logging.getLogger("everychess.opening_guide")
 
-PROMPT_VERSION = "g1"
+PROMPT_VERSION = "g2"
+COACH = "opening"
 SIDES = ("white", "black")
 PIECE_NAMES = {chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook", chess.QUEEN: "queen"}
 LOOK_AHEAD = 20  # plies after the variation at which piece placement is sampled
@@ -283,7 +285,7 @@ async def write_guide(llm: LLM | None, facts: dict[str, Any], lang: str, level: 
         prompt = f"Language: {lang}\nLevel: {level}\n\nFACTS:\n{json.dumps(facts, ensure_ascii=False, sort_keys=True)}"
         for attempt in range(2):
             try:
-                out = await llm.complete(SYSTEM, prompt, SCHEMA)
+                out = await llm.complete(persona(SYSTEM, COACH), prompt, SCHEMA)
             except Exception:
                 log.exception("guide call failed")
                 break
@@ -450,6 +452,9 @@ def template(facts: dict[str, Any], lang: str) -> dict[str, Any]:
     subs = list(dict.fromkeys(sv["name"] for sv in facts["sub_variations"] if sv["name"] != facts["name"]))[:3]
     if subs:
         typical.append(w["typical_subs"].format(subs=", ".join(subs)))
+    t = tip(COACH, lang)
+    if t:
+        typical.append(t)
     guide["typical_play"] = " ".join(typical)
     return guide
 

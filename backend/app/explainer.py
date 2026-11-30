@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 import chess
 
+from .coaches import persona, tip
 from .facts import allowed_tokens
 
 log = logging.getLogger("everychess.explainer")
@@ -107,12 +108,12 @@ def user_prompt(facts: dict[str, Any], lang: str, level: str) -> str:
     return f"Language: {lang}\nLevel: {level}\n\nFACTS:\n{json.dumps(facts, ensure_ascii=False, sort_keys=True)}"
 
 
-async def explain(llm: LLM | None, before: chess.Board, facts: dict[str, Any], lang: str, level: str) -> Explanation:
+async def explain(llm: LLM | None, before: chess.Board, facts: dict[str, Any], lang: str, level: str, coach: str | None = None) -> Explanation:
     if llm is not None:
         prompt = user_prompt(facts, lang, level)
         for attempt in range(2):
             try:
-                out = await llm.complete(SYSTEM, prompt, SCHEMA)
+                out = await llm.complete(persona(SYSTEM, coach), prompt, SCHEMA)
             except Exception:
                 log.exception("explainer call failed")
                 break
@@ -130,7 +131,14 @@ async def explain(llm: LLM | None, before: chess.Board, facts: dict[str, Any], l
                 )
             log.info("explanation rejected (attempt %d): %s", attempt + 1, problems)
             prompt += "\n\nYour previous answer was rejected because: " + "; ".join(problems) + ". Answer again using only the facts."
-    return template(facts, lang)
+    return with_tip(template(facts, lang), coach, lang)
+
+
+def with_tip(e: Explanation, coach: str | None, lang: str) -> Explanation:
+    t = tip(coach, lang)
+    if t:
+        e.lesson = f"{e.lesson} {t}".strip()
+    return e
 
 
 # ---------- template fallback, built from the facts alone ----------
