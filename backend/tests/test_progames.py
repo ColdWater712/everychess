@@ -54,8 +54,15 @@ def test_position_key_is_signed_64_bit():
 
 
 @aio
-async def test_novelty_and_boards(client):
-    await import_games([PGN], min_elo=2300, max_ply=30)
+async def test_novelty_and_boards(client, tmp_path):
+    # The position after 5...a6 must be well known (MIN_KNOWN_GAMES) before 6. Bg5 counts as a novelty
+    tags = '[Event "Known {i}"]\n[Site "Prague CZE"]\n[Date "2024.01.0{i}"]\n[Round "1"]\n[White "Known{i}"]\n[Black "Other{i}"]\n'
+    tags += '[Result "1/2-1/2"]\n[WhiteElo "2600"]\n[BlackElo "2600"]\n\n'
+    moves = "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 1/2-1/2\n\n"
+    known = "".join(tags.format(i=i) + moves for i in range(1, 6))
+    path = tmp_path / "known.pgn"
+    path.write_text(known, encoding="utf8")
+    await import_games([str(path)], min_elo=2300, max_ply=30)
     await import_games([str(Path(__file__).parent / "fixtures" / "novelty.pgn")], min_elo=2300, max_ply=30)
     r = (await client.get("/api/pro-games", params={"sort": "novelty", "boards": "true"})).json()
     g = next(x for x in r["games"] if x["white"] == "Gamma, Gil")

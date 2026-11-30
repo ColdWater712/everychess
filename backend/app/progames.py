@@ -20,6 +20,7 @@ import io
 import re
 import time
 import zipfile
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -143,19 +144,22 @@ def make_identifier():
 MIN_NOVELTY_PLY = 8
 
 
-def find_novelties(rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int, str]]], known: set[tuple[int, str]], known_keys: set[int], max_ply: int) -> None:
-    """Marks, oldest game first, the first new move played in a position that was already known."""
+MIN_KNOWN_GAMES = 5
+
+
+def find_novelties(rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int, str]]], known: set[tuple[int, str]], seen: Counter, max_ply: int) -> None:
+    """Marks, oldest game first, the first new move in a position already reached by at least MIN_KNOWN_GAMES games."""
     for r in sorted(rows, key=lambda r: r["date"]):
         r["novelty_ply"] = None
         for ply, (key, move) in enumerate(pairs[r["hash"]][:max_ply], start=1):
             if (key, move) in known:
                 continue
-            if ply >= MIN_NOVELTY_PLY and key in known_keys and r["novelty_ply"] is None:
+            if ply >= MIN_NOVELTY_PLY and seen[key] >= MIN_KNOWN_GAMES:
                 r["novelty_ply"] = ply
             break
         for key, move in pairs[r["hash"]][:max_ply]:
             known.add((key, move))
-            known_keys.add(key)
+            seen[key] += 1
 
 
 async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int, str]]], max_ply: int) -> int:
@@ -170,10 +174,15 @@ async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int,
     new_rows = [r for r in rows if r["hash"] in inserted]
     keys = list({k for r in new_rows for k, _ in pairs[r["hash"]][:max_ply]})
     known: set[tuple[int, str]] = set()
+    seen: Counter = Counter()
     for i in range(0, len(keys), 5000):
-        res = await db.execute(select(ExplorerMove.key, ExplorerMove.move).where(ExplorerMove.key.in_(keys[i : i + 5000])))
-        known.update((k, m) for k, m in res.all())
-    find_novelties(new_rows, pairs, known, {k for k, _ in known}, max_ply)
+        res = await db.execute(
+            select(ExplorerMove.key, ExplorerMove.move, ExplorerMove.white + ExplorerMove.draws + ExplorerMove.black).where(ExplorerMove.key.in_(keys[i : i + 5000]))
+        )
+        for k, m, n in res.all():
+            known.add((k, m))
+            seen[k] += n
+    find_novelties(new_rows, pairs, known, seen, max_ply)
     for r in new_rows:
         if r["novelty_ply"]:
             await db.execute(update(ProGame).where(ProGame.hash == r["hash"]).values(novelty_ply=r["novelty_ply"]))
