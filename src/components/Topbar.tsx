@@ -1,9 +1,30 @@
 "use client";
 
-import { BookOpen, Database, EyeOff, LayoutDashboard, LogIn, Microscope, PanelLeft, Puzzle, Settings, Swords, UserRound, X, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  Database,
+  EyeOff,
+  Globe,
+  LayoutDashboard,
+  LogIn,
+  Microscope,
+  Moon,
+  PanelLeft,
+  Puzzle,
+  Search,
+  Settings,
+  Sun,
+  Swords,
+  UserRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Dict, Lang } from "@/lib/i18n";
+import { loadRepertoire, search as searchOpenings, type Repertoire } from "@/lib/openings";
+import { usePrefs } from "@/lib/prefs";
 import { useUser } from "@/lib/user";
 
 export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
@@ -17,6 +38,8 @@ const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => 
   { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
   { id: "blindfold", href: "/blindfold", icon: EyeOff, label: (t) => t.navBlindfold },
 ];
+
+type CmdItem = { key: string; href: string; title: string; meta?: string; eco?: string; icon: LucideIcon; group: "page" | "opening" };
 
 function BrandMark() {
   return (
@@ -45,14 +68,88 @@ type Props = {
 
 export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }: Props) {
   const { status, user } = useUser();
+  const [prefs, updatePrefs] = usePrefs();
+  const router = useRouter();
   const nav = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const cmdDialog = useRef<HTMLDialogElement>(null);
+  const cmdInput = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(true);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [rep, setRep] = useState<Repertoire | null>(null);
 
   useEffect(() => {
     // Older browsers without the Popover API get the polyfill, loaded only when needed
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) import("@oddbird/popover-polyfill");
   }, []);
+
+  // Global Ctrl+K / Cmd+K shortcut for quick search
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCmd();
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openCmd only reads stable refs/setters
+  }, []);
+
+  function openCmd() {
+    const d = cmdDialog.current;
+    if (!d) return;
+    if (!d.open) d.showModal();
+    setCmdOpen(true);
+    setQuery("");
+    setActiveIdx(0);
+    if (!rep) {
+      loadRepertoire().then(setRep, () => {});
+    }
+    requestAnimationFrame(() => cmdInput.current?.focus());
+  }
+
+  function closeCmd() {
+    const d = cmdDialog.current;
+    if (d?.open) d.close();
+    setCmdOpen(false);
+  }
+
+  const pageItems = useMemo<CmdItem[]>(
+    () => [
+      ...LINKS.map((l) => ({ key: `p:${l.id}`, href: l.href, title: l.label(t), icon: l.icon, group: "page" as const })),
+      { key: "p:coach", href: "/play?mode=coach", title: t.coach.vs, icon: Swords, group: "page" as const },
+      { key: "p:guide", href: "/openings/guide", title: t.openings.tabs.guide, icon: BookOpen, group: "page" as const },
+      { key: "p:settings", href: "/settings", title: t.settings.title, icon: Settings, group: "page" as const },
+      { key: "p:profile", href: "/profile", title: t.profile.title, icon: UserRound, group: "page" as const },
+    ],
+    [t],
+  );
+
+  const results = useMemo<CmdItem[]>(() => {
+    const q = query.trim().toLowerCase();
+    const matchedPages = q ? pageItems.filter((p) => p.title.toLowerCase().includes(q) || p.href.includes(q)) : pageItems.slice(0, 7);
+    const matchedOpenings: CmdItem[] =
+      q && rep
+        ? searchOpenings(rep, q, 8).map((o) => ({
+            key: `o:${o.slug}`,
+            href: `/openings?o=${o.slug}`,
+            title: o.name,
+            eco: o.eco,
+            meta: o.san.slice(0, 6).join(" "),
+            icon: BookOpen,
+            group: "opening" as const,
+          }))
+        : [];
+    return [...matchedPages, ...matchedOpenings];
+  }, [query, pageItems, rep]);
+
+  function selectResult(item: CmdItem) {
+    closeCmd();
+    router.push(item.href);
+  }
 
   // The drawer (narrow screens) is a non-modal popover made modal by hand: the rest of the page is inert while it is open
   function others(): HTMLElement[] {
@@ -126,6 +223,8 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
     }
   }
 
+  const isLight = prefs.theme === "light";
+
   return (
     <>
       <header className="topbar">
@@ -151,17 +250,46 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
               EveryChess
             </Link>
           </div>
+
+          <div className="topbar-center">
+            <button
+              type="button"
+              className="topbar-search"
+              onClick={openCmd}
+              aria-label={t.topbar.searchPlaceholder}
+              title={t.topbar.searchPlaceholder}
+            >
+              <Search size={15} className="topbar-search-icon" aria-hidden="true" />
+              <span className="topbar-search-text">{t.topbar.searchShort}</span>
+              <kbd className="topbar-kbd">Ctrl K</kbd>
+            </button>
+          </div>
+
           <div className="topbar-controls">
-            <fieldset className="segmented segmented-lang" aria-label={t.language}>
-              <legend className="sr-only">{t.language}</legend>
-              {(["id", "en"] as const).map((l) => (
-                <label key={l}>
-                  <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => onLang(l)} />
-                  <span lang={l}>{l.toUpperCase()}</span>
-                </label>
-              ))}
-            </fieldset>
             {children}
+            <button
+              type="button"
+              className="icon-btn theme-btn"
+              onClick={() => updatePrefs({ theme: isLight ? "dark" : "light" })}
+              aria-label={isLight ? t.topbar.themeToDark : t.topbar.themeToLight}
+              title={isLight ? t.topbar.themeToDark : t.topbar.themeToLight}
+            >
+              {isLight ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className="lang-btn"
+              onClick={() => onLang(lang === "id" ? "en" : "id")}
+              aria-label={t.topbar.switchLang}
+              title={t.topbar.switchLang}
+            >
+              <Globe size={15} aria-hidden="true" />
+              <span className="lang-btn-active">{lang.toUpperCase()}</span>
+              <span className="lang-btn-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="lang-btn-alt">{lang === "id" ? "EN" : "ID"}</span>
+            </button>
             {user ? (
               <Link
                 className="btn btn-quiet profile-link"
@@ -190,6 +318,81 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
         </div>
       </header>
 
+      <dialog
+        ref={cmdDialog}
+        className="cmd-dialog"
+        aria-label={t.topbar.searchPlaceholder}
+        onClose={() => setCmdOpen(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeCmd();
+        }}
+      >
+        {cmdOpen && (
+          <div className="cmd-box">
+            <div className="cmd-input-row">
+              <Search size={16} className="topbar-search-icon" aria-hidden="true" />
+              <input
+                ref={cmdInput}
+                type="search"
+                className="cmd-input"
+                placeholder={t.topbar.searchPlaceholder}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setActiveIdx((i) => (results.length ? (i + 1) % results.length : 0));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setActiveIdx((i) => (results.length ? (i - 1 + results.length) % results.length : 0));
+                  } else if (e.key === "Enter" && results[activeIdx]) {
+                    e.preventDefault();
+                    selectResult(results[activeIdx]);
+                  }
+                }}
+              />
+              <button type="button" className="icon-btn cmd-close" onClick={closeCmd} aria-label={t.navClose}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="cmd-results" role="listbox">
+              {!results.length ? (
+                <p className="cmd-empty">{t.topbar.searchEmpty}</p>
+              ) : (
+                results.map((item, idx) => {
+                  const Icon = item.icon;
+                  const prevGroup = idx > 0 ? results[idx - 1].group : null;
+                  return (
+                    <div key={item.key}>
+                      {item.group !== prevGroup && (
+                        <div className="cmd-group-label">{item.group === "page" ? t.topbar.pages : t.topbar.openings}</div>
+                      )}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={idx === activeIdx}
+                        className="cmd-item"
+                        data-active={idx === activeIdx || undefined}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onClick={() => selectResult(item)}
+                      >
+                        <Icon size={15} className="cmd-item-icon" aria-hidden="true" />
+                        {item.eco && <span className="eco-chip">{item.eco}</span>}
+                        <span className="cmd-item-title">{item.title}</span>
+                        {item.meta && <span className="cmd-item-meta mono">{item.meta}</span>}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
+
       <nav
         id="sidenav"
         ref={nav}
@@ -202,7 +405,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
       >
         <div className="sidenav-sheet">
           <div className="sidenav-head">
-            <Link className="brand" href="/dashboard" onClick={() => closeDrawer(false)}>
+            <Link className="brand" href="/" onClick={() => closeDrawer(false)}>
               <BrandMark />
               EveryChess
             </Link>

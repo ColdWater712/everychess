@@ -51,7 +51,7 @@ export type OnlineGame = {
   server_now: number;
 };
 
-export type NewsItem = { source: string; source_name: string; title: string; url: string; published: string | null; excerpt: string };
+export type NewsItem = { source: string; source_name: string; title: string; url: string; published: string | null; excerpt: string; image: string | null };
 
 export type ExplorerData = { white: number; draws: number; black: number; moves: { uci: string; san: string; white: number; draws: number; black: number }[] };
 export type ProGame = {

@@ -14,6 +14,16 @@ const id = {
   navShow: "Tampilkan menu",
   navHide: "Sembunyikan menu",
   navClose: "Tutup menu",
+  topbar: {
+    searchPlaceholder: "Cari opening, kode ECO, atau halaman…",
+    searchShort: "Cari opening atau lompat…",
+    searchEmpty: "Tidak ada hasil yang cocok.",
+    pages: "Halaman",
+    openings: "Opening",
+    themeToLight: "Ubah ke mode terang",
+    themeToDark: "Ubah ke mode gelap",
+    switchLang: "Ganti bahasa ke English",
+  },
   play: {
     nav: "Main",
     title: "Main online",
@@ -523,6 +533,16 @@ const en: Dict = {
   navShow: "Show the menu",
   navHide: "Hide the menu",
   navClose: "Close the menu",
+  topbar: {
+    searchPlaceholder: "Search openings, ECO code, or jump to page…",
+    searchShort: "Search openings or jump…",
+    searchEmpty: "No matching results.",
+    pages: "Pages",
+    openings: "Openings",
+    themeToLight: "Switch to light mode",
+    themeToDark: "Switch to dark mode",
+    switchLang: "Switch language to Bahasa Indonesia",
+  },
   play: {
     nav: "Play",
     title: "Play online",

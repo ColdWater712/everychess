@@ -16,6 +16,7 @@ class NewsOut(BaseModel):
     url: str
     published: datetime | None
     excerpt: str
+    image: str | None = None
 
 
 @router.get("", response_model=list[NewsOut])

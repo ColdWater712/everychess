@@ -1,2 +1,2 @@
-/** Inline script for <head>: applies the board look before the first paint. */
-export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('ec:prefs')||'{}'),d=document.documentElement.dataset;d.boardTheme=p.boardTheme||'wood';d.coords=p.coords===false?'off':'on';d.lastMove=p.lastMove===false?'off':'on';d.legalDots=p.legalDots===false?'off':'on';if(localStorage.getItem('ec:sidebar')==='closed')d.sidebar='closed'}catch(e){}`;
+/** Inline script for <head>: applies the theme and board look before the first paint. */
+export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('ec:prefs')||'{}'),d=document.documentElement.dataset;d.theme=p.theme==='light'?'light':'dark';d.boardTheme=p.boardTheme||'wood';d.coords=p.coords===false?'off':'on';d.lastMove=p.lastMove===false?'off':'on';d.legalDots=p.legalDots===false?'off':'on';if(localStorage.getItem('ec:sidebar')==='closed')d.sidebar='closed'}catch(e){}`;

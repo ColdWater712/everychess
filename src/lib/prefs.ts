@@ -5,6 +5,7 @@ import type { CoachId } from "./coaches";
 
 /** Board, sound and coach preferences, kept in this browser ("ec:prefs") and shared by every screen. */
 export type Prefs = {
+  theme: "dark" | "light";
   boardTheme: "wood" | "green" | "blue" | "slate" | "marble";
   pieces: "classic" | "glyph";
   coords: boolean;
@@ -21,6 +22,7 @@ export type Prefs = {
 };
 
 export const DEFAULT_PREFS: Prefs = {
+  theme: "dark",
   boardTheme: "wood",
   pieces: "classic",
   coords: true,
@@ -54,6 +56,7 @@ export function readPrefs(): Prefs {
 /** Board look is set on <html> so plain CSS can follow it on every board. */
 export function applyPrefs(p: Prefs) {
   const d = document.documentElement.dataset;
+  d.theme = p.theme;
   d.boardTheme = p.boardTheme;
   d.coords = p.coords ? "on" : "off";
   d.lastMove = p.lastMove ? "on" : "off";

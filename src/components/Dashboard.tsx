@@ -55,6 +55,24 @@ function useDayPart(): "morning" | "noon" | "afternoon" | "night" | null {
   );
 }
 
+function NewsThumb({ image, source, sourceName }: { image: string | null; source: string; sourceName: string }) {
+  const [failed, setFailed] = useState(false);
+  if (image && !failed) {
+    return (
+      <span className="news-thumb">
+        {/* eslint-disable-next-line @next/next/no-img-element -- external RSS thumbnails from arbitrary publisher hosts */}
+        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  const badge = source === "chessbase" ? "CB" : sourceName.slice(0, 4).toUpperCase();
+  return (
+    <span className="news-thumb news-thumb-fallback" data-source={source} aria-hidden="true">
+      <span className="news-thumb-code mono">{badge}</span>
+    </span>
+  );
+}
+
 function Tile({ title, fen, flip, children, action }: { title: string; fen: string | null; flip?: boolean; children: React.ReactNode; action: React.ReactNode }) {
   return (
     <section className="tile" aria-label={title}>
@@ -305,14 +323,17 @@ export function Dashboard() {
                 {news.map((n) => (
                   <li key={n.url}>
                     <a className="news-item" href={n.url} target="_blank" rel="noopener noreferrer">
-                      <span className="news-meta">
-                        <span className="news-source" data-source={n.source}>
-                          {n.source_name}
+                      <NewsThumb image={n.image} source={n.source} sourceName={n.source_name} />
+                      <span className="news-body">
+                        <span className="news-meta">
+                          <span className="news-source" data-source={n.source}>
+                            {n.source_name}
+                          </span>
+                          <time dateTime={n.published ?? undefined}>{when(n.published, t)}</time>
                         </span>
-                        <time dateTime={n.published ?? undefined}>{when(n.published, t)}</time>
+                        <span className="news-title">{n.title}</span>
+                        {n.excerpt && <span className="news-excerpt">{n.excerpt}</span>}
                       </span>
-                      <span className="news-title">{n.title}</span>
-                      {n.excerpt && <span className="news-excerpt">{n.excerpt}</span>}
                     </a>
                   </li>
                 ))}

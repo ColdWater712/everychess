@@ -36,6 +36,7 @@ class NewsItem:
     url: str
     published: datetime | None
     excerpt: str
+    image: str | None = None
 
 
 _cache: dict[str, tuple[float, list[NewsItem]]] = {}
@@ -62,6 +63,33 @@ def _date(s: str | None) -> datetime | None:
     return d.astimezone(UTC) if d and d.tzinfo else d.replace(tzinfo=UTC) if d else None
 
 
+_IMG_RE = re.compile(r'<img\b[^>]*?\bsrc=["\'](https://[^"\']+)["\']', re.IGNORECASE)
+
+
+def _image(it) -> str | None:
+    enc = it.find("enclosure")
+    if enc is not None:
+        u = (enc.attrib.get("url") or "").strip()
+        t = (enc.attrib.get("type") or "").lower()
+        if u.startswith("https://") and (not t or t.startswith("image/")):
+            return u
+    for child in it:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        if tag in ("thumbnail", "content"):
+            u = (child.attrib.get("url") or "").strip()
+            medium = (child.attrib.get("medium") or "").lower()
+            ctype = (child.attrib.get("type") or "").lower()
+            if u.startswith("https://") and (tag == "thumbnail" or medium == "image" or ctype.startswith("image/") or not (medium or ctype)):
+                return u
+    for child in it:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        if tag in ("description", "encoded") and child.text:
+            m = _IMG_RE.search(html.unescape(child.text))
+            if m:
+                return m.group(1).strip()
+    return None
+
+
 def parse(source: str, xml: bytes) -> list[NewsItem]:
     name = SOURCES[source][0]
     root = ET.fromstring(xml)
@@ -71,7 +99,17 @@ def parse(source: str, xml: bytes) -> list[NewsItem]:
         url = (it.findtext("link") or "").strip()
         if not title or not url.startswith("https://"):
             continue
-        items.append(NewsItem(source, name, title, url, _date(it.findtext("pubDate")), _excerpt(_text(it.findtext("description")))))
+        items.append(
+            NewsItem(
+                source,
+                name,
+                title,
+                url,
+                _date(it.findtext("pubDate")),
+                _excerpt(_text(it.findtext("description"))),
+                _image(it),
+            )
+        )
     return items
 
 
