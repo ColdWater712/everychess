@@ -11,6 +11,7 @@ export type Section = "analysis" | "openings" | "puzzles" | "blindfold";
 const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
   { id: "analysis", href: "/", label: (t) => t.navAnalysis },
   { id: "openings", href: "/openings", label: (t) => t.navOpenings },
+  { id: "blindfold", href: "/blindfold", label: (t) => t.navBlindfold },
 ];
 
 type Props = {

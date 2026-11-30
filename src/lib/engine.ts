@@ -26,13 +26,18 @@ export type EngineUpdate = {
 type Job = {
   fen: string;
   multipv: number;
-  depth: number;
+  /** The `go` command arguments, e.g. "depth 18" or "movetime 1000" */
+  go: string;
+  /** UCI options to set before the search */
+  options: Record<string, string>;
   onUpdate?: (u: EngineUpdate) => void;
   resolve: (u: EngineUpdate & { bestmove: string | null }) => void;
   reject: (e: Error) => void;
 };
 
 const ENGINE_URL = "/stockfish/stockfish-19-lite-single.js";
+/** Analysis always runs at full strength */
+const ANALYSE_OPTIONS = { UCI_LimitStrength: "false", "Skill Level": "20" };
 
 export class Engine {
   private worker: Worker | null = null;
@@ -43,7 +48,7 @@ export class Engine {
   private stats = { depth: 0, nodes: 0, nps: 0 };
   private whiteToMove = true;
   private waitingForBestmove = false;
-  private configuredMultipv = 0;
+  private configured = new Map<string, string>();
 
   private boot(): Promise<void> {
     if (this.ready) return this.ready;
@@ -79,8 +84,26 @@ export class Engine {
     fen: string,
     opts: { multipv: number; depth: number; onUpdate?: (u: EngineUpdate) => void },
   ): Promise<EngineUpdate & { bestmove: string | null }> {
+    return this.run({ fen, multipv: opts.multipv, go: `depth ${opts.depth}`, options: ANALYSE_OPTIONS, onUpdate: opts.onUpdate });
+  }
+
+  /**
+   * Choose a move to play. `elo` limits strength (Stockfish accepts 1320 to 3190);
+   * `skill` 0-20 goes weaker than that; neither means full strength.
+   */
+  async play(fen: string, opts: { elo?: number; skill?: number; movetimeMs: number }): Promise<string | null> {
+    const options: Record<string, string> = {
+      UCI_LimitStrength: opts.elo ? "true" : "false",
+      "Skill Level": String(opts.skill ?? 20),
+    };
+    if (opts.elo) options.UCI_Elo = String(opts.elo);
+    const r = await this.run({ fen, multipv: 1, go: `movetime ${opts.movetimeMs}`, options });
+    return r.bestmove;
+  }
+
+  private run(spec: Omit<Job, "resolve" | "reject">): Promise<EngineUpdate & { bestmove: string | null }> {
     return new Promise((resolve, reject) => {
-      const job: Job = { fen, ...opts, resolve, reject };
+      const job: Job = { ...spec, resolve, reject };
       if (this.pending) this.pending.resolve({ ...this.snapshot(), bestmove: null });
       this.pending = job;
       this.boot()
@@ -118,12 +141,13 @@ export class Engine {
     this.lines.clear();
     this.stats = { depth: 0, nodes: 0, nps: 0 };
     this.whiteToMove = job.fen.split(" ")[1] !== "b";
-    if (this.configuredMultipv !== job.multipv) {
-      this.send(`setoption name MultiPV value ${job.multipv}`);
-      this.configuredMultipv = job.multipv;
+    for (const [name, value] of Object.entries({ ...job.options, MultiPV: String(job.multipv) })) {
+      if (this.configured.get(name) === value) continue;
+      this.send(`setoption name ${name} value ${value}`);
+      this.configured.set(name, value);
     }
     this.send(`position fen ${job.fen}`);
-    this.send(`go depth ${job.depth}`);
+    this.send(`go ${job.go}`);
   }
 
   private snapshot(): EngineUpdate {

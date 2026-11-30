@@ -66,6 +66,16 @@ docker compose run --rm --no-deps worker python -m app.openings explain --lang i
 
 `explain` mengisi cache penjelasan AI untuk semua variasi dan bisa dilanjutkan kapan saja. Variasi yang sudah punya penjelasan dilewati. `--limit` membatasi jumlah panggilan per hari supaya tetap di dalam kuota gratis Gemini. Untuk 2 bahasa × 3.865 variasi dibutuhkan sekitar 7.700 panggilan, jadi beberapa hari dengan kuota gratis. Selama itu, variasi yang belum diproses tetap memakai templat. Pengguna yang masuk juga bisa meminta penjelasan AI untuk satu variasi dari halamannya.
 
+## Fitur tahap 4b: latihan blindfold
+
+Halaman **Blindfold** (`/blindfold`) untuk bermain melawan Stockfish di browser tanpa melihat buah.
+
+- Pilih warna, kekuatan engine (sekitar 1000, lalu 1320 sampai 2600 lewat `UCI_Elo`, atau penuh), dan tampilan: tanpa papan, papan kosong, atau dengan buah sebagai pemanasan.
+- Ketik langkah dalam notasi aljabar (`Nf3`, `exd5`, `O-O`, huruf kecil juga diterima) atau koordinat (`g1f3`). Langkah ilegal dan langkah ambigu dijelaskan.
+- Bantuan bila lupa posisi: intip papan selama 4 detik, atau tanyakan isi satu petak. Keduanya dihitung, dan jumlahnya ditampilkan di akhir partai.
+- Langkah engine bisa dibacakan dengan suara browser (Web Speech API).
+- Setelah partai selesai, partai bisa dibuka di papan analisis dengan satu klik.
+
 ## Arsitektur
 
 ```
@@ -134,6 +144,7 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `src/components/Topbar.tsx`, `src/lib/settings.ts` | Navigasi dan pengaturan level/bahasa bersama |
 | `backend/app/openings.py`, `backend/app/opening_explainer.py` | Data opening, analisis, dan penjelasan per variasi |
 | `backend/data/` | Data opening (CC0) dan evaluasi Stockfish yang di-commit |
+| `src/components/Blindfold.tsx` | Latihan blindfold melawan engine |
 | `scripts/build-openings.mjs` | Menyalin data opening ke `public/data` saat dev/build |
 
 Ambang klasifikasi langkah masih nilai awal dan perlu dikalibrasi.
