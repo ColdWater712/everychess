@@ -57,6 +57,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
         if (wasOpen) ul.showPopover();
       }
       requestAnimationFrame(() => h.classList.remove("is-measuring"));
+      h.classList.add("is-ready");
     };
     const ro = new ResizeObserver(sync);
     ro.observe(h);
@@ -104,7 +105,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
             ))}
           </fieldset>
           {children}
-          <Link className="btn btn-quiet profile-link" href="/profile" aria-current={current === "profile" ? "page" : undefined}>
+          <Link className="btn btn-quiet profile-link" href="/profile" aria-label={t.profile.title} title={t.profile.title} aria-current={current === "profile" ? "page" : undefined}>
             <UserRound size={16} aria-hidden="true" />
             <span className="profile-link-label">{t.profile.title}</span>
           </Link>

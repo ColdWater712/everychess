@@ -89,6 +89,9 @@ a { color: var(--accent); text-underline-offset: 3px; }
 }
 .topbar-row > * { flex-shrink: 0; white-space: nowrap; }
 .topbar.is-measuring * { transition: none !important; }
+/* Until the first measurement, keep the links from flashing in the collapsed layout */
+.topbar:not(.is-ready) .topnav { visibility: hidden; }
+@media (scripting: none) { .topbar:not(.is-ready) .topnav { visibility: visible; } }
 
 .skip {
   position: absolute; left: 16px; top: 8px; padding: 8px 12px;
@@ -508,9 +511,19 @@ button.move:hover { background: var(--surface-2); }
 @media (max-width: 720px) {
   :root { --board: calc(100vw - 24px); }
   body { font-size: 15px; }
-  .topbar-row { flex-wrap: wrap; height: auto; padding: 10px 12px; gap: 10px 12px; }
-  .topbar-controls { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  .topbar-controls .btn-primary { order: -1; width: 100%; }
+  /* Brand and controls share the first row, mirrored left and right; the links get their own row */
+  .topbar-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand . controls" "nav nav nav";
+    height: auto; padding: 8px 12px 0; gap: 4px 12px;
+  }
+  .topbar-row > .brand { grid-area: brand; min-height: 44px; }
+  .topbar-row > .topnav { grid-area: nav; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .topbar-row > .topbar-controls { grid-area: controls; margin-left: 0; gap: 8px; }
+  .topbar.is-wide .topnav-list { gap: 12px; justify-content: space-between; }
+  .topbar.is-wide .topnav-list a { display: block; padding: 8px 0 10px; font-size: 14px; }
+  .topbar-controls .btn { height: 40px; }
+  .btn-label-wide { display: none; }
   .workspace { padding: 12px; row-gap: 12px; }
   .stage { grid-template-columns: var(--board); grid-template-rows: 10px auto; gap: 8px; }
   .evalbar { margin-top: 0; height: 10px; width: var(--board); }

@@ -26,6 +26,7 @@ Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the
 - Segmented controls for level and language are radio groups.
 - Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
 - Dialog: native `<dialog>` with light dismiss.
+- Top bar controls (language, import, profile) always sit on the top row, mirrored against the brand: brand left, controls right. They never drop to a row of their own. On phones the links move to a second row under both.
 - Top navigation: one list of links; inline when the whole row fits, otherwise a popover under a Menu button (measured, no fixed breakpoint). The current page carries `aria-current` and an underline.
 - Sub-sections (Openings: Repertoire, Opening guide) are a tab row under the top bar; the current tab is underlined in the accent.
 - Game cards: a 96px static mini board beside players, result and event; the whole card is one button that opens the game.

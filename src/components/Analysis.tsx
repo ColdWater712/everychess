@@ -521,9 +521,9 @@ export function Analysis() {
         skipTo="#board"
         skipLabel={t.skip}
       >
-        <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)}>
+        <button type="button" className="btn btn-primary" onClick={() => setImportOpen(true)} aria-label={t.importGame} title={t.importGame}>
           <Upload size={16} aria-hidden="true" />
-          {t.importGame}
+          <span className="btn-label-wide">{t.importGame}</span>
         </button>
       </Topbar>
 
