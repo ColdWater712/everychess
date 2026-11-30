@@ -47,13 +47,13 @@ export function Puzzles() {
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   const load = useCallback(
-    async (opts: { theme: string; rating: number; exclude?: string }) => {
+    async (opts: { theme: string; rating: number; exclude?: string; id?: string }) => {
       setStatus("loading");
       setDelta(null);
       setWrongMove(null);
       recorded.current = false;
       try {
-        const p = await api.nextPuzzle({ rating: opts.rating, theme: opts.theme || undefined, exclude: opts.exclude });
+        const p = opts.id ? await api.puzzle(opts.id) : await api.nextPuzzle({ rating: opts.rating, theme: opts.theme || undefined, exclude: opts.exclude });
         setPuzzle(p);
         setPly(0);
         // The solver plays the side that moves after the opponent's first move
@@ -75,17 +75,18 @@ export function Puzzles() {
   useEffect(() => {
     let live = true;
     const local = Number(localStorage.getItem(LOCAL_KEY)) || 1500;
+    const first = new URLSearchParams(window.location.search).get("id") ?? undefined;
     api.me().then(
       (u) => {
         if (!live) return;
         setUser(u);
         setRating(u.puzzle_rating);
-        load({ theme: "", rating: u.puzzle_rating });
+        load({ theme: "", rating: u.puzzle_rating, id: first });
       },
       () => {
         if (!live) return;
         setRating(local);
-        load({ theme: "", rating: local });
+        load({ theme: "", rating: local, id: first });
       },
     );
     return () => {

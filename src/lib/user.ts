@@ -52,6 +52,6 @@ export function useUser(): State {
 }
 
 /** Only same-site paths are allowed as a redirect after signing in. */
-export function safeNext(next: string | null, fallback = "/dashboard"): string {
+export function safeNext(next: string | null, fallback = "/profile"): string {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : fallback;
 }

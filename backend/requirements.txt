@@ -10,3 +10,4 @@ email-validator==2.3.*
 anthropic==2.14.*
 google-genai==3.6.*
 zstandard==0.25.*
+defusedxml==0.7.*

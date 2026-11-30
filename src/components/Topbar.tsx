@@ -9,6 +9,7 @@ import { useUser } from "@/lib/user";
 export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth";
 
 const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
+  { id: "dashboard", href: "/dashboard", label: (t) => t.home.nav },
   { id: "analysis", href: "/", label: (t) => t.navAnalysis },
   { id: "openings", href: "/openings", label: (t) => t.navOpenings },
   { id: "games", href: "/games", label: (t) => t.navGames },
@@ -61,10 +62,34 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
       requestAnimationFrame(() => h.classList.remove("is-measuring"));
       h.classList.add("is-ready");
     };
-    const ro = new ResizeObserver(sync);
+    // On phones the link row can scroll: mark which side is hidden, and bring the current page into view
+    const nav = ul.parentElement!;
+    const edges = () => {
+      const more = nav.scrollWidth - nav.clientWidth > 2;
+      const start = nav.scrollLeft > 2;
+      const end = nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2;
+      if (!more) delete nav.dataset.overflow;
+      else nav.dataset.overflow = start && end ? "both" : start ? "start" : "end";
+    };
+    let centred = false;
+    const centre = () => {
+      const link = ul.querySelector<HTMLElement>('[aria-current="page"]');
+      if (centred || !link || !h.classList.contains("is-wide")) return;
+      centred = true;
+      if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, link.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + link.offsetWidth / 2);
+    };
+    nav.addEventListener("scroll", edges, { passive: true });
+    const ro = new ResizeObserver(() => {
+      sync();
+      centre();
+      edges();
+    });
     ro.observe(h);
     ro.observe(ul);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      nav.removeEventListener("scroll", edges);
+    };
   }, []);
 
   return (
@@ -110,10 +135,10 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
           {user ? (
             <Link
               className="btn btn-quiet profile-link"
-              href="/dashboard"
-              aria-label={`${t.dashboard.title}: ${user.display_name}`}
-              title={t.dashboard.title}
-              aria-current={current === "dashboard" ? "page" : undefined}
+              href="/profile"
+              aria-label={`${t.profile.title}: ${user.display_name}`}
+              title={t.profile.title}
+              aria-current={current === "profile" ? "page" : undefined}
             >
               <UserRound size={16} aria-hidden="true" />
               <span className="profile-link-label">{user.display_name}</span>

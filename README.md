@@ -120,17 +120,29 @@ python -m app.progames prune --min-games 2
   - Novelty terbaru: langkah baru di posisi yang sudah ada di database, dideteksi saat impor mulai langkah ke-8. Papan mini menampilkan posisi sebelum novelty.
   - Partai terbaru.
 
-## Fitur tahap 4f: dashboard, halaman masuk, dan halaman daftar
+## Fitur tahap 4f: profil, halaman masuk, dan halaman daftar
 
 - **Masuk** (`/login`) dan **Daftar** (`/register`) adalah halaman tersendiri, memakai formulir yang sama dengan dialog di papan analisis. `?next=/path` membawa pengguna kembali ke halaman asal, dan hanya alamat di situs ini yang diterima. Pengguna yang sudah masuk langsung diteruskan.
-- Tombol akun di kanan atas mengikuti status masuk. Bila belum masuk, isinya "Masuk". Bila sudah masuk, isinya nama pengguna dan menuju dashboard.
-- **Dashboard** (`/dashboard`, satu panggilan `GET /api/me/dashboard`) berisi:
+- Tombol akun di kanan atas mengikuti status masuk. Bila belum masuk, isinya "Masuk". Bila sudah masuk, isinya nama pengguna dan menuju Profil.
+- **Profil** (`/profile`) berisi ringkasan akun (satu panggilan `GET /api/me/dashboard`), lalu pengaturan level, bahasa, dan akun:
   - Jumlah partai tersimpan dan yang sudah dianalisis.
   - Akurasi langkah Anda dan penilaian langkahnya. Warna yang Anda mainkan dikenali dari nama Lichess, Chess.com, atau nama tampilan.
   - Rating puzzle beserta grafik riwayatnya.
   - Pemakaian penjelasan AI hari ini.
-  - Partai terakhir dan tautan untuk lanjut berlatih.
-  - Tombol keluar dan tautan ke pengaturan profil.
+  - Partai terakhir dan tombol keluar.
+
+## Fitur tahap 4g: dashboard dan berita catur
+
+**Dashboard** (`/dashboard`) ada di menu utama, sejajar dengan Analysis dan lainnya. Isinya ringkasan singkat semua fitur:
+- Kolom aksi cepat: analisis partai, puzzle, blindfold, repertoire, database partai, dan impor.
+- Tiga ubin dengan papan mini:
+  - Puzzle sesuai rating Anda, langsung membuka puzzle yang sama lewat `/puzzles?id=`.
+  - Opening hari ini, sama untuk semua pemain, dengan tautan ke panduannya.
+  - Partai terakhir Anda, atau partai profesional terbaru bila Anda belum menyimpan partai.
+- **Berita catur** dari feed RSS resmi [ChessBase](https://en.chessbase.com/feed) dan [FIDE](https://www.fide.com/feed) (`GET /api/news`).
+  - Hanya judul, sumber, waktu, dan ringkasan pendek yang ditampilkan, dengan tautan ke artikel aslinya.
+  - Feed diambil paling sering 30 menit sekali dan diurai dengan `defusedxml`. Bila satu sumber gagal, salinan terakhirnya tetap dipakai.
+- Novelty terbaru dari database partai.
 
 ## Arsitektur
 
@@ -205,7 +217,8 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `src/components/ProGames.tsx` | Halaman partai, panel partai master, daftar partai |
 | `backend/app/progames.py`, `backend/app/routers/progames.py` | Importer PGN, pohon opening, dan API partai |
 | `src/components/OpeningGuide.tsx`, `backend/app/opening_guide.py` | Panduan opening: layar, fakta, dan penulis |
-| `src/components/Dashboard.tsx`, `backend/app/routers/dashboard.py` | Dashboard |
+| `src/components/Dashboard.tsx`, `backend/app/news.py` | Dashboard dan berita catur |
+| `src/components/AccountOverview.tsx`, `backend/app/routers/dashboard.py` | Ringkasan akun di halaman profil |
 | `src/components/AuthPage.tsx`, `src/lib/user.ts` | Halaman masuk/daftar dan status masuk bersama |
 | `src/components/Profile.tsx` | Profil dan pengaturan |
 | `src/components/MiniBoard.tsx` | Papan mini statis untuk kartu partai |

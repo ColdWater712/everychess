@@ -1,5 +1,5 @@
 /** A small, static board drawn from a FEN. Decorative: the card around it names the game in text. */
-export function MiniBoard({ fen, highlight }: { fen: string; highlight?: string[] }) {
+export function MiniBoard({ fen, highlight, flip }: { fen: string; highlight?: string[]; flip?: boolean }) {
   const rows = fen.split(" ")[0].split("/");
   const cells: { sq: string; piece: string | null; dark: boolean }[] = [];
   rows.forEach((row, r) => {
@@ -14,6 +14,7 @@ export function MiniBoard({ fen, highlight }: { fen: string; highlight?: string[
       }
     }
   });
+  if (flip) cells.reverse();
   return (
     <div className="miniboard" aria-hidden="true">
       {cells.map((c) => (

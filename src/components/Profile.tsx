@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountDialog, type AccountMode } from "./AccountDialog";
 import { Topbar } from "./Topbar";
+import { AccountOverview } from "./AccountOverview";
 import { ApiError, api, type User } from "@/lib/api";
 import type { Level } from "@/lib/accounts";
 import { DICTS } from "@/lib/i18n";
@@ -81,10 +82,15 @@ export function Profile() {
   return (
     <>
       <Topbar t={t} current="profile" lang={settings.lang} onLang={(l) => choose({ lang: l })} skipTo="#profile" skipLabel={t.skip} />
-      <main className="page page-narrow" id="profile" tabIndex={-1}>
-        <header className="page-head">
-          <h1 className="families-title">{p.heading}</h1>
-        </header>
+      <main className="page" id="profile" tabIndex={-1}>
+        {user ? (
+          <AccountOverview t={t} />
+        ) : (
+          <header className="page-head">
+            <h1 className="families-title">{p.heading}</h1>
+          </header>
+        )}
+        <h2 className="section-title">{p.heading}</h2>
 
         <section className="panel" aria-labelledby="pf-level">
           <h2 id="pf-level" className="panel-title">

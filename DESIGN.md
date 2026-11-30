@@ -26,10 +26,11 @@ Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the
 - Segmented controls for level and language are radio groups.
 - Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
 - Dialog: native `<dialog>` with light dismiss.
-- Top bar controls (language, import, profile) always sit on the top row, mirrored against the brand: brand left, controls right. They never drop to a row of their own. On phones the links move to a second row under both.
+- Top bar controls (language, import, profile) always sit on the top row, mirrored against the brand: brand left, controls right. They never drop to a row of their own. On phones the links move to a second row under both; when they do not fit, that row scrolls sideways with a fade on the hidden side and the current page scrolled into view.
 - Top navigation: one list of links; inline when the whole row fits, otherwise a popover under a Menu button (measured, no fixed breakpoint). The current page carries `aria-current` and an underline.
 - Sub-sections (Openings: Repertoire, Opening guide) are a tab row under the top bar; the current tab is underlined in the accent.
 - Card collections are grouped by category, one horizontal row per category (native scrolling with snap, Previous and Next buttons beside the heading), never one long vertical list. Search stays at the top of the page, with its results directly under it.
+- Dashboard: a quick-action column beside three mini-board tiles (puzzle, opening of the day, last game), then chess news and novelties. Account statistics live on the profile page, not the dashboard.
 - Game cards: a 96px static mini board beside players, result and event; the whole card is one button that opens the game.
 - The playing-strength choice lives on the profile page as three radio cards, not in the top bar.
 - Generic side panel `.panel` with a small `.panel-label` heading; rows (`.opening-row`) are full-width buttons with a surface-2 hover. ECO codes sit in a mono `.eco-chip`.

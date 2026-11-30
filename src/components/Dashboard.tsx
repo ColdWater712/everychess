@@ -1,251 +1,305 @@
 "use client";
 
-import { BookOpen, EyeOff, LoaderCircle, LogIn, LogOut, Puzzle, Settings, SquarePlus, UserPlus } from "lucide-react";
+import { Chess } from "chess.js";
+import { BookOpen, Database, EyeOff, LoaderCircle, Puzzle, SquarePlus, Upload } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { MiniBoard } from "./MiniBoard";
+import { useOpenGame } from "./ProGames";
 import { Topbar } from "./Topbar";
-import { api, type Dashboard as Data } from "@/lib/api";
+import { api, type NewsItem, type ProGame, type PuzzleData } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
-import { GLYPH } from "@/lib/review";
+import { loadRepertoire, numbered, type Opening } from "@/lib/openings";
+import { themeLabel } from "@/lib/puzzleThemes";
 import { useSharedSettings } from "@/lib/settings";
-import { setUser, useUser } from "@/lib/user";
+import { useUser } from "@/lib/user";
 
-const CLASSES = ["best", "excellent", "good", "inaccuracy", "mistake", "blunder"] as const;
+type Last = { id: string; title: string; fen: string; result: string | null } | null;
 
-/** Puzzle rating over the last attempts: one line, muted grid, the accent for the series. */
-function RatingChart({ points, t }: { points: { at: string; rating: number }[]; t: Dict }) {
-  if (points.length < 2) return <p className="verdict-note">{t.dashboard.noHistory}</p>;
-  const w = 640;
-  const h = 180;
-  const pad = { l: 44, r: 12, t: 12, b: 24 };
-  const values = points.map((p) => p.rating);
-  const lo = Math.floor((Math.min(...values) - 20) / 50) * 50;
-  const hi = Math.ceil((Math.max(...values) + 20) / 50) * 50;
-  const x = (i: number) => pad.l + (i / (points.length - 1)) * (w - pad.l - pad.r);
-  const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (h - pad.t - pad.b);
-  const ticks = [lo, Math.round((lo + hi) / 2), hi];
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.rating).toFixed(1)}`).join(" ");
-  const last = points[points.length - 1];
+/** One variation per day, the same for everyone, from the named lines that are at least six plies deep. */
+function openingOfTheDay(all: Opening[]): Opening {
+  const pool = all.filter((o) => o.san.length >= 6 && o.variation);
+  const day = Math.floor(Date.now() / 86_400_000);
+  return pool[(day * 7919) % pool.length];
+}
+
+function fenOf(pgn: string): string {
+  const c = new Chess();
+  try {
+    c.loadPgn(pgn);
+  } catch {}
+  return c.fen();
+}
+
+function when(iso: string | null, t: Dict): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const hours = (Date.now() - d.getTime()) / 3_600_000;
+  const rtf = new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" });
+  if (hours < 1) return rtf.format(-Math.max(1, Math.round(hours * 60)), "minute");
+  if (hours < 24) return rtf.format(-Math.round(hours), "hour");
+  if (hours < 24 * 7) return rtf.format(-Math.round(hours / 24), "day");
+  return d.toLocaleDateString(t.locale, { day: "numeric", month: "short" });
+}
+
+function Tile({ title, fen, flip, children, action }: { title: string; fen: string | null; flip?: boolean; children: React.ReactNode; action: React.ReactNode }) {
   return (
-    <figure className="chart">
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${t.dashboard.ratingHistory}: ${points[0].rating} → ${last.rating}`}>
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} className="chart-grid" />
-            <text x={pad.l - 8} y={y(v) + 4} className="chart-label" textAnchor="end">
-              {v}
-            </text>
-          </g>
-        ))}
-        <path d={d} className="chart-line" />
-        <circle cx={x(points.length - 1)} cy={y(last.rating)} r={4} className="chart-dot" />
-        <text x={pad.l} y={h - 6} className="chart-label">
-          {new Date(points[0].at).toLocaleDateString(t.locale, { day: "numeric", month: "short" })}
-        </text>
-        <text x={w - pad.r} y={h - 6} className="chart-label" textAnchor="end">
-          {new Date(last.at).toLocaleDateString(t.locale, { day: "numeric", month: "short" })}
-        </text>
-      </svg>
-    </figure>
+    <section className="tile" aria-label={title}>
+      <h2 className="tile-title">{title}</h2>
+      <div className="tile-board">{fen ? <MiniBoard fen={fen} flip={flip} /> : <div className="tile-board-empty" />}</div>
+      <div className="tile-body">{children}</div>
+      {action}
+    </section>
   );
 }
 
 export function Dashboard() {
   const [settings, update] = useSharedSettings();
   const t = DICTS[settings.lang];
-  const d = t.dashboard;
-  const router = useRouter();
+  const h = t.home;
   const { status, user } = useUser();
-  const [data, setData] = useState<Data | null | "error">(null);
+  const openGame = useOpenGame();
+
+  const [puzzle, setPuzzle] = useState<PuzzleData | null | "none">(null);
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [last, setLast] = useState<Last | undefined>(undefined);
+  const [pro, setPro] = useState<ProGame[] | null>(null);
+  const [novel, setNovel] = useState<ProGame[] | null>(null);
+  const [news, setNews] = useState<NewsItem[] | "error" | null>(null);
 
   useEffect(() => {
+    loadRepertoire().then((r) => setOpening(openingOfTheDay(r.all)), () => {});
+    api.news(8).then(setNews, () => setNews("error"));
+    api.proGames({ sort: "recent", boards: true, limit: 4 }).then((r) => setPro(r.games), () => setPro([]));
+    api.proGames({ sort: "novelty", boards: true, limit: 4 }).then((r) => setNovel(r.games), () => setNovel([]));
+  }, []);
+
+  // The puzzle tile and the last game depend on who is signed in
+  useEffect(() => {
+    if (status !== "ready") return;
+    const rating = user?.puzzle_rating ?? (Number(localStorage.getItem("ec:puzzle-rating")) || 1500);
+    api.nextPuzzle({ rating }).then(setPuzzle, () => setPuzzle("none"));
     if (!user) return;
-    let live = true;
-    api.dashboard().then(
-      (r) => live && setData(r),
-      () => live && setData("error"),
+    api.games().then(
+      async (games) => {
+        if (!games.length) return setLast(null);
+        const g = await api.game(games[0].id);
+        setLast({ id: g.id, title: g.title, fen: fenOf(g.pgn), result: g.result });
+      },
+      () => setLast(null),
     );
-    return () => {
-      live = false;
-    };
-  }, [user]);
+  }, [status, user]);
 
-  async function signOut() {
+  // The puzzle board shows the position the solver faces, after the opponent's first move
+  const puzzleFen = (() => {
+    if (!puzzle || puzzle === "none") return null;
+    const c = new Chess(puzzle.fen);
+    const u = puzzle.moves[0];
     try {
-      await api.logout();
+      c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
     } catch {}
-    setUser(null);
-    router.push("/");
-  }
-
-  const totalMoves = data && data !== "error" ? CLASSES.reduce((n, c) => n + data.moves.counts[c], 0) : 0;
+    return c.fen();
+  })();
+  const openingFen = (() => {
+    if (!opening) return null;
+    const c = new Chess();
+    opening.san.forEach((m) => c.move(m));
+    return c.fen();
+  })();
+  const latestPro = pro?.[0];
+  // Signed out: there is no saved game to show
+  const shownLast = user ? last : null;
 
   return (
     <>
-      <Topbar t={t} current="dashboard" lang={settings.lang} onLang={(l) => update({ lang: l })} skipTo="#dashboard" skipLabel={t.skip} />
-      <main className="page" id="dashboard" tabIndex={-1}>
-        <header className="page-head dash-head">
-          <div>
-            <h1 className="families-title">{d.title}</h1>
-            {user && <p className="verdict-note">{user.display_name}</p>}
+      <Topbar t={t} current="dashboard" lang={settings.lang} onLang={(l) => update({ lang: l })} skipTo="#home" skipLabel={t.skip} />
+      <main className="page page-wide" id="home" tabIndex={-1}>
+        <h1 className="sr-only">{h.title}</h1>
+
+        <div className="home-top">
+          <nav className="home-actions" aria-label={h.start}>
+            <h2 className="tile-title">{h.start}</h2>
+            <Link className="btn btn-primary home-main" href="/">
+              <SquarePlus size={18} aria-hidden="true" /> {h.analyse}
+            </Link>
+            <Link className="home-action" href="/puzzles">
+              <Puzzle size={18} aria-hidden="true" /> {t.navPuzzles}
+            </Link>
+            <Link className="home-action" href="/blindfold">
+              <EyeOff size={18} aria-hidden="true" /> {h.blindfold}
+            </Link>
+            <Link className="home-action" href="/openings">
+              <BookOpen size={18} aria-hidden="true" /> {h.repertoire}
+            </Link>
+            <Link className="home-action" href="/games">
+              <Database size={18} aria-hidden="true" /> {h.database}
+            </Link>
+            <Link className="home-action" href="/">
+              <Upload size={18} aria-hidden="true" /> {h.importGame}
+            </Link>
+          </nav>
+
+          <div className="home-tiles">
+            <Tile
+              title={h.puzzle}
+              fen={puzzleFen}
+              flip={puzzleFen?.split(" ")[1] === "b"}
+              action={
+                <Link className="btn btn-quiet tile-btn" href={puzzle && puzzle !== "none" ? `/puzzles?id=${puzzle.id}` : "/puzzles"}>
+                  {h.solve}
+                </Link>
+              }
+            >
+              {puzzle === null && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
+              {puzzle && puzzle !== "none" && (
+                <>
+                  <p className="tile-main mono">{h.puzzleRated(puzzle.rating)}</p>
+                  <p className="tile-note">
+                    {puzzle.themes
+                      .filter((x) => !["short", "long", "veryLong", "oneMove", "crushing", "advantage"].includes(x))
+                      .slice(0, 2)
+                      .map((x) => themeLabel(x, settings.lang))
+                      .join(" · ")}
+                  </p>
+                </>
+              )}
+            </Tile>
+
+            <Tile
+              title={h.opening}
+              fen={openingFen}
+              action={
+                <Link className="btn btn-quiet tile-btn" href={opening ? `/openings/guide?o=${opening.slug}` : "/openings/guide"}>
+                  {h.learn}
+                </Link>
+              }
+            >
+              {opening ? (
+                <>
+                  <p className="tile-main">
+                    <span className="eco-chip">{opening.eco}</span> {opening.family}
+                  </p>
+                  <p className="tile-note">{opening.variation}</p>
+                  <p className="tile-note mono">{numbered(opening.san.slice(0, 8))}</p>
+                </>
+              ) : (
+                <LoaderCircle className="spin" size={16} aria-hidden="true" />
+              )}
+            </Tile>
+
+            {shownLast ? (
+              <Tile
+                title={h.lastGame}
+                fen={shownLast.fen}
+                action={
+                  <Link className="btn btn-quiet tile-btn" href={`/?game=${shownLast.id}`}>
+                    {h.review}
+                  </Link>
+                }
+              >
+                <p className="tile-main">{shownLast.title}</p>
+                {shownLast.result && <p className="tile-note mono">{shownLast.result.replaceAll("1/2", "½")}</p>}
+              </Tile>
+            ) : (
+              <Tile
+                title={latestPro ? h.proGame : h.lastGame}
+                fen={latestPro?.fen ?? null}
+                action={
+                  latestPro ? (
+                    <button type="button" className="btn btn-quiet tile-btn" onClick={() => openGame(latestPro.id)}>
+                      {h.openGame}
+                    </button>
+                  ) : (
+                    <Link className="btn btn-quiet tile-btn" href="/">
+                      {h.importGame}
+                    </Link>
+                  )
+                }
+              >
+                {latestPro ? (
+                  <>
+                    <p className="tile-main">
+                      {latestPro.white} – {latestPro.black}
+                    </p>
+                    <p className="tile-note">
+                      <span className="mono">{latestPro.result.replaceAll("1/2", "½")}</span> · {latestPro.event}
+                    </p>
+                  </>
+                ) : status !== "ready" || (user && last === undefined) ? (
+                  <LoaderCircle className="spin" size={16} aria-hidden="true" />
+                ) : (
+                  <p className="tile-note">{h.noGame}</p>
+                )}
+              </Tile>
+            )}
           </div>
-          {user && (
-            <div className="bf-row">
-              <Link className="btn btn-quiet btn-sm" href="/profile">
-                <Settings size={14} aria-hidden="true" /> {d.settings}
-              </Link>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={signOut}>
-                <LogOut size={14} aria-hidden="true" /> {d.signOut}
-              </button>
-            </div>
-          )}
-        </header>
+        </div>
 
-        {status === "loading" && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
-
-        {status === "ready" && !user && (
-          <section className="panel">
-            <p>{d.signedOut}</p>
-            <div className="bf-row">
-              <Link className="btn btn-primary" href="/login?next=/dashboard">
-                <LogIn size={16} aria-hidden="true" /> {t.account.signIn}
-              </Link>
-              <Link className="btn btn-quiet" href="/register?next=/dashboard">
-                <UserPlus size={16} aria-hidden="true" /> {t.account.signUp}
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {user && data === "error" && <p className="field-error">{t.games.failed}</p>}
-        {user && !data && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
-
-        {user && data && data !== "error" && (
-          <>
-            <section className="stats" aria-label={d.title}>
-              <div className="stat">
-                <p className="stat-label">{d.games}</p>
-                <p className="stat-value mono">{data.games}</p>
-                <p className="stat-note">
-                  {d.analysed}: {data.analysed}
-                </p>
-              </div>
-              <div className="stat">
-                <p className="stat-label">{d.accuracy}</p>
-                <p className="stat-value mono">{data.moves.accuracy !== null ? `${data.moves.accuracy.toLocaleString(t.locale)}%` : "–"}</p>
-                <p className="stat-note">{d.accuracyHint(data.moves.games)}</p>
-              </div>
-              <div className="stat">
-                <p className="stat-label">{d.puzzleRating}</p>
-                <p className="stat-value mono">{data.puzzles.rating}</p>
-                <p className="stat-note">
-                  {d.puzzleBest(data.puzzles.best)} · {d.puzzlesSolved(data.puzzles.solved, data.puzzles.attempts)}
-                </p>
-              </div>
-              <div className="stat">
-                <p className="stat-label">{d.ai}</p>
-                <p className="stat-value mono">{d.aiUsed(data.explanations_today, data.explanation_quota)}</p>
-                <p className="stat-note">{d.puzzles30(data.puzzles.last_30_days)}</p>
-              </div>
-            </section>
-
-            <section className="panel" aria-labelledby="dash-chart">
-              <h2 id="dash-chart" className="panel-title">
-                {d.ratingHistory}
+        <div className="home-bottom">
+          <section className="panel news" aria-labelledby="news-title">
+            <div className="row-head">
+              <h2 id="news-title" className="panel-title">
+                {h.news}
               </h2>
-              <RatingChart points={data.puzzles.history} t={t} />
-            </section>
-
-            <div className="dash-grid">
-              <section className="panel" aria-labelledby="dash-recent">
-                <h2 id="dash-recent" className="panel-title">
-                  {d.recent}
-                </h2>
-                {data.recent_games.length ? (
-                  <ul className="pg-list">
-                    {data.recent_games.map((g) => (
-                      <li key={g.id}>
-                        <Link className="pg-row dash-game" href={`/?game=${g.id}`}>
-                          <span className="pg-players">
-                            <span className="pg-name">{g.title}</span>
-                            <span className="verdict-note">
-                              {g.my_side ? d.you(g.my_side === "white" ? t.puzzles.white : t.puzzles.black) : `${g.white ?? "?"} – ${g.black ?? "?"}`}
-                              {g.my_accuracy !== null && ` · ${g.my_accuracy.toLocaleString(t.locale)}%`}
-                            </span>
-                          </span>
-                          <span className="pg-result mono">{(g.result ?? "*").replaceAll("1/2", "½")}</span>
-                          <span className="verdict-note">{g.analysis_status ? t.account.status[g.analysis_status] : ""}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="verdict-note">{d.noGames}</p>
-                )}
-              </section>
-
-              <section className="panel" aria-labelledby="dash-moves">
-                <h2 id="dash-moves" className="panel-title">
-                  {d.moves}
-                </h2>
-                {totalMoves ? (
-                  <ul className="class-bars">
-                    {CLASSES.map((c) => {
-                      const n = data.moves.counts[c];
-                      return (
-                        <li key={c} style={{ "--class-color": `var(--c-${c})` } as React.CSSProperties}>
-                          <span className="class-name">
-                            {GLYPH[c] && (
-                              <span className="glyph" data-class={c} aria-hidden="true">
-                                {GLYPH[c]}
-                              </span>
-                            )}
-                            {t.classes[c]}
-                          </span>
-                          <span className="class-track">
-                            <span className="class-fill" style={{ width: `${(n / totalMoves) * 100}%` }} />
-                          </span>
-                          <span className="mono class-count">{n}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="verdict-note">{d.accuracyHint(0)}</p>
-                )}
-              </section>
+              <p className="verdict-note">{h.newsSource}</p>
             </div>
-
-            <section className="games-section" aria-labelledby="dash-next">
-              <h2 id="dash-next" className="section-title">
-                {d.next}
-              </h2>
-              <ul className="next-links">
-                <li>
-                  <Link href="/puzzles">
-                    <Puzzle size={16} aria-hidden="true" /> {d.nextPuzzles}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/openings/guide">
-                    <BookOpen size={16} aria-hidden="true" /> {d.nextGuide}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/">
-                    <SquarePlus size={16} aria-hidden="true" /> {d.nextAnalysis}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/blindfold">
-                    <EyeOff size={16} aria-hidden="true" /> {d.nextBlindfold}
-                  </Link>
-                </li>
+            {news === null && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
+            {news === "error" && <p className="verdict-note">{h.newsFailed}</p>}
+            {Array.isArray(news) && !news.length && <p className="verdict-note">{h.newsEmpty}</p>}
+            {Array.isArray(news) && news.length > 0 && (
+              <ul className="news-list">
+                {news.map((n) => (
+                  <li key={n.url}>
+                    <a className="news-item" href={n.url} target="_blank" rel="noopener noreferrer">
+                      <span className="news-meta">
+                        <span className="news-source" data-source={n.source}>
+                          {n.source_name}
+                        </span>
+                        <time dateTime={n.published ?? undefined}>{when(n.published, t)}</time>
+                      </span>
+                      <span className="news-title">{n.title}</span>
+                      {n.excerpt && <span className="news-excerpt">{n.excerpt}</span>}
+                    </a>
+                  </li>
+                ))}
               </ul>
-            </section>
-          </>
-        )}
+            )}
+          </section>
+
+          <section className="panel" aria-labelledby="home-novelties">
+            <div className="row-head">
+              <h2 id="home-novelties" className="panel-title">
+                {h.novelties}
+              </h2>
+              <Link className="crumbs-link" href="/games">
+                {h.seeAll}
+              </Link>
+            </div>
+            {!novel && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
+            {novel && !novel.length && <p className="verdict-note">{t.games.noNovelties}</p>}
+            {novel && novel.length > 0 && (
+              <ul className="home-novelties">
+                {novel.map((g) => (
+                  <li key={g.id}>
+                    <button type="button" className="home-novelty" onClick={() => openGame(g.id)}>
+                      {g.novelty_fen && <MiniBoard fen={g.novelty_fen} />}
+                      <span className="game-card-body">
+                        <span className="pg-name">{g.white}</span>
+                        <span className="pg-name">{g.black}</span>
+                        {g.novelty_ply && g.novelty_san && (
+                          <span className="game-card-note mono">
+                            {t.games.novelty(`${Math.ceil(g.novelty_ply / 2)}${g.novelty_ply % 2 ? "." : "..."} ${g.novelty_san}`)}
+                          </span>
+                        )}
+                        <span className="tile-note">{g.event}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </main>
     </>
   );

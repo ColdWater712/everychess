@@ -26,6 +26,8 @@ export type Dashboard = {
   explanation_quota: number;
 };
 
+export type NewsItem = { source: string; source_name: string; title: string; url: string; published: string | null; excerpt: string };
+
 export type ExplorerData = { white: number; draws: number; black: number; moves: { uci: string; san: string; white: number; draws: number; black: number }[] };
 export type ProGame = {
   id: number;
@@ -154,6 +156,7 @@ export const api = {
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
   dashboard: () => call<Dashboard>("GET", "/api/me/dashboard"),
+  news: (limit = 8) => call<NewsItem[]>("GET", `/api/news?limit=${limit}`),
   explorer: (fen: string) => call<ExplorerData>("GET", `/api/explorer?fen=${encodeURIComponent(fen)}`),
   famousGames: (lang: Lang) => call<FamousGame[]>("GET", `/api/pro-games/famous?lang=${lang}`),
   proGames: (q: { opening?: string; player?: string; event?: string; year_from?: number; year_to?: number; limit?: number; offset?: number; sort?: "strength" | "recent" | "novelty"; boards?: boolean }) => {
