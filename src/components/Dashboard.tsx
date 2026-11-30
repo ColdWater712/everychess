@@ -1,13 +1,13 @@
 "use client";
 
 import { Chess } from "chess.js";
-import { BookOpen, Database, EyeOff, LoaderCircle, Puzzle, SquarePlus, Upload } from "lucide-react";
+import { BookOpen, Database, EyeOff, LoaderCircle, LogIn, Puzzle, Swords, SquarePlus, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { MiniBoard } from "./MiniBoard";
 import { useOpenGame } from "./ProGames";
 import { Topbar } from "./Topbar";
-import { api, type NewsItem, type ProGame, type PuzzleData } from "@/lib/api";
+import { api, type NewsItem, type PlayOptions, type ProGame, type PuzzleData } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { loadRepertoire, numbered, type Opening } from "@/lib/openings";
 import { themeLabel } from "@/lib/puzzleThemes";
@@ -42,6 +42,19 @@ function when(iso: string | null, t: Dict): string {
   return d.toLocaleDateString(t.locale, { day: "numeric", month: "short" });
 }
 
+/** Part of the day on this device; null while rendering on the server. */
+const noSubscribe = () => () => {};
+function useDayPart(): "morning" | "noon" | "afternoon" | "night" | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => {
+      const h = new Date().getHours();
+      return h >= 4 && h < 11 ? "morning" : h < 15 ? "noon" : h < 18 ? "afternoon" : "night";
+    },
+    () => null,
+  );
+}
+
 function Tile({ title, fen, flip, children, action }: { title: string; fen: string | null; flip?: boolean; children: React.ReactNode; action: React.ReactNode }) {
   return (
     <section className="tile" aria-label={title}>
@@ -66,6 +79,8 @@ export function Dashboard() {
   const [pro, setPro] = useState<ProGame[] | null>(null);
   const [novel, setNovel] = useState<ProGame[] | null>(null);
   const [news, setNews] = useState<NewsItem[] | "error" | null>(null);
+  const [ratings, setRatings] = useState<PlayOptions["ratings"] | null>(null);
+  const part = useDayPart();
 
   useEffect(() => {
     loadRepertoire().then((r) => setOpening(openingOfTheDay(r.all)), () => {});
@@ -80,6 +95,7 @@ export function Dashboard() {
     const rating = user?.puzzle_rating ?? (Number(localStorage.getItem("ec:puzzle-rating")) || 1500);
     api.nextPuzzle({ rating }).then(setPuzzle, () => setPuzzle("none"));
     if (!user) return;
+    api.playOptions().then((o) => setRatings(o.ratings), () => {});
     api.games().then(
       async (games) => {
         if (!games.length) return setLast(null);
@@ -114,12 +130,53 @@ export function Dashboard() {
     <>
       <Topbar t={t} current="dashboard" lang={settings.lang} onLang={(l) => update({ lang: l })} skipTo="#home" skipLabel={t.skip} />
       <main className="page page-wide" id="home" tabIndex={-1}>
-        <h1 className="sr-only">{h.title}</h1>
+        <header className="home-greeting">
+          {user ? (
+            <>
+              <h1 className="home-hello">
+                {part ? `${h.greet[part]}, ` : ""}
+                <span className="home-name">{user.display_name}</span>
+              </h1>
+              <p className="home-sub">
+                {ratings && (
+                  <>
+                    {(["bullet", "blitz", "rapid"] as const).map((c) => (
+                      <span key={c}>
+                        {t.play.categories[c]} <span className="mono">{ratings[c]}</span>
+                      </span>
+                    ))}
+                  </>
+                )}
+                <span>
+                  {t.dashboard.puzzleRating} <span className="mono">{user.puzzle_rating}</span>
+                </span>
+              </p>
+            </>
+          ) : status === "ready" ? (
+            <>
+              <h1 className="home-hello">{h.welcome}</h1>
+              <p className="home-sub">{h.welcomeNote}</p>
+              <div className="bf-row">
+                <Link className="btn btn-primary" href="/register?next=/dashboard">
+                  <UserPlus size={16} aria-hidden="true" /> {t.account.signUp}
+                </Link>
+                <Link className="btn btn-quiet" href="/login?next=/dashboard">
+                  <LogIn size={16} aria-hidden="true" /> {t.account.signIn}
+                </Link>
+              </div>
+            </>
+          ) : (
+            <h1 className="home-hello">{h.title}</h1>
+          )}
+        </header>
 
         <div className="home-top">
           <nav className="home-actions" aria-label={h.start}>
             <h2 className="tile-title">{h.start}</h2>
-            <Link className="btn btn-primary home-main" href="/">
+            <Link className="btn btn-primary home-main" href="/play">
+              <Swords size={18} aria-hidden="true" /> {h.play}
+            </Link>
+            <Link className="home-action" href="/">
               <SquarePlus size={18} aria-hidden="true" /> {h.analyse}
             </Link>
             <Link className="home-action" href="/puzzles">
@@ -133,9 +190,6 @@ export function Dashboard() {
             </Link>
             <Link className="home-action" href="/games">
               <Database size={18} aria-hidden="true" /> {h.database}
-            </Link>
-            <Link className="home-action" href="/">
-              <Upload size={18} aria-hidden="true" /> {h.importGame}
             </Link>
           </nav>
 

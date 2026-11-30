@@ -927,3 +927,40 @@ a.btn { text-decoration: none; }
   .home-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px; }
   .home-action { flex-direction: column; justify-content: center; height: auto; min-height: 64px; padding: 8px 6px; gap: 6px; text-align: center; font-size: 12.5px; line-height: 1.25; }
 }
+
+/* ---------- Online play ---------- */
+.play-lobby { display: grid; gap: 16px; max-width: 880px; width: 100%; margin-inline: auto; }
+.tc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.tc-btn {
+  display: grid; place-items: center; gap: 2px; padding: 14px 8px; border-radius: var(--r-md);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.tc-btn:hover { background: var(--surface-3); border-color: var(--line-strong); }
+.tc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tc-label { font-size: 20px; font-weight: 600; }
+.tc-cat { font-size: 12.5px; color: var(--text-2); }
+.play-seeking { justify-items: center; text-align: center; padding: 32px 16px; }
+.play-waited { font-size: 22px; }
+.play-resume { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-color: var(--accent); }
+.play-signin { max-width: 520px; margin: 48px auto 0; }
+.play-player { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14.5px; }
+.play-clock {
+  margin-left: auto; min-width: 92px; padding: 4px 12px; border-radius: var(--r-md); text-align: end;
+  font-size: 22px; font-weight: 600; background: var(--surface-2); color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.play-clock[data-active] { background: var(--text); color: var(--bg); }
+.play-clock[data-active][data-low] { background: var(--c-blunder); color: #fff; }
+.play-offer { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r-md); background: var(--accent-soft); }
+.btn[data-danger] { border-color: var(--c-blunder); color: #f08a80; }
+@media (max-width: 720px) {
+  .tc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .play-clock { font-size: 19px; min-width: 80px; }
+}
+
+/* ---------- Dashboard greeting ---------- */
+.home-greeting { display: grid; gap: 6px; }
+.home-hello { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.home-name { color: var(--text); }
+.home-sub { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-2); font-size: 14px; }
+@media (max-width: 720px) { .home-hello { font-size: 22px; } }

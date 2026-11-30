@@ -26,6 +26,31 @@ export type Dashboard = {
   explanation_quota: number;
 };
 
+export type PlayOptions = { time_controls: [number, number][]; ranges: (number | null)[]; ratings: Record<string, number>; active_game: string | null };
+export type SeekState = { status: "waiting" | "matched" | "cancelled"; seek_id: string | null; game_id: string | null; waited_seconds: number };
+export type OnlinePlayer = { id: string; name: string; rating: number; delta: number | null };
+export type OnlineGame = {
+  id: string;
+  white: OnlinePlayer;
+  black: OnlinePlayer;
+  you: "white" | "black" | null;
+  base_seconds: number;
+  increment: number;
+  category: string;
+  rated: boolean;
+  moves: string[];
+  fen: string;
+  clocks: { white: number; black: number };
+  running: boolean;
+  turn: "white" | "black";
+  status: "active" | "finished" | "aborted";
+  result: string | null;
+  reason: string | null;
+  draw_offer: "white" | "black" | null;
+  version: number;
+  server_now: number;
+};
+
 export type NewsItem = { source: string; source_name: string; title: string; url: string; published: string | null; excerpt: string };
 
 export type ExplorerData = { white: number; draws: number; black: number; moves: { uci: string; san: string; white: number; draws: number; black: number }[] };
@@ -156,6 +181,15 @@ export const api = {
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
   dashboard: () => call<Dashboard>("GET", "/api/me/dashboard"),
+  playOptions: () => call<PlayOptions>("GET", "/api/play/options"),
+  seek: (b: { base_minutes: number; increment: number; rating_range: number | null }) => call<SeekState>("POST", "/api/play/seek", b),
+  waitSeek: (id: string) => call<SeekState>("GET", `/api/play/seek/${id}`),
+  cancelSeek: (id: string) => call<void>("DELETE", `/api/play/seek/${id}`),
+  onlineGame: (id: string, after?: number) => call<OnlineGame>("GET", `/api/play/games/${id}${after !== undefined ? `?after=${after}` : ""}`),
+  onlineMove: (id: string, uci: string, version: number) => call<OnlineGame>("POST", `/api/play/games/${id}/move`, { uci, version }),
+  onlineResign: (id: string) => call<OnlineGame>("POST", `/api/play/games/${id}/resign`),
+  onlineAbort: (id: string) => call<OnlineGame>("POST", `/api/play/games/${id}/abort`),
+  onlineDraw: (id: string, action: "offer" | "accept" | "decline") => call<OnlineGame>("POST", `/api/play/games/${id}/draw`, { action }),
   news: (limit = 8) => call<NewsItem[]>("GET", `/api/news?limit=${limit}`),
   explorer: (fen: string) => call<ExplorerData>("GET", `/api/explorer?fen=${encodeURIComponent(fen)}`),
   famousGames: (lang: Lang) => call<FamousGame[]>("GET", `/api/pro-games/famous?lang=${lang}`),

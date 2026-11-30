@@ -96,6 +96,10 @@ Paket Free hanya memberi $1 per bulan, dan Trial memberi $5 sekali. Dua layanan 
 | Analisis tetap "Dalam antrean" | Layanan `worker` tidak jalan. Cek log-nya dan pastikan Start Command `python -m app.worker`. |
 | Selalu keluar sendiri setelah masuk | `EC_COOKIE_SECURE=true` tetapi situs dibuka lewat `http://`. Buka lewat `https://`. |
 
+## Main online
+
+Partai online memakai long-polling selama 20 detik lewat proxy `/api` di Vercel. Jalankan layanan `api` sebagai satu replika dulu. Antrean dan jam tersimpan di PostgreSQL, jadi beberapa replika juga aman, hanya saja setiap pemain yang menunggu akan memeriksa database sekitar 2–3 kali per detik.
+
 ## Catatan keamanan
 
 - Pembatasan percobaan masuk memakai alamat IP dari header `X-Forwarded-For`. Lewat Vercel nilainya dapat dipercaya, tetapi orang yang memanggil domain Railway langsung bisa memalsukannya. Perbaikannya (header rahasia antara Vercel dan API) belum dibuat.

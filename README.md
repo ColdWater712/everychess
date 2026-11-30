@@ -144,6 +144,18 @@ python -m app.progames prune --min-games 2
   - Feed diambil paling sering 30 menit sekali dan diurai dengan `defusedxml`. Bila satu sumber gagal, salinan terakhirnya tetap dipakai.
 - Novelty terbaru dari database partai.
 
+## Fitur tahap 4h: main online dan sapaan di dashboard
+
+**Main online** (`/play`, perlu akun):
+- **Kontrol waktu:** 1+0, 2+1, 3+0, 3+2, 5+0, 5+3, 10+0, 10+5, 15+10, dan 30+0. Kategori (bullet, blitz, rapid, klasik) mengikuti perkiraan durasi Lichess: waktu dasar + 40 × inkremen.
+- **Matchmaking:** pemain memilih kisaran rating lawan (±100, ±200, ±400, atau bebas). Lawan dicari dengan kontrol waktu yang sama dan selisih rating dalam kisaran *kedua* pemain. Antrean dikunci dengan `FOR UPDATE SKIP LOCKED`, sehingga satu pencarian hanya dipasangkan sekali. Pencarian yang tidak dipantau selama 20 detik diabaikan.
+- **Jam dihitung di server:** sisa waktu dan inkremen dihitung saat langkah diterima, dan bendera jatuh diperiksa setiap kali partai dibaca. Jam baru berjalan setelah kedua pemain melangkah. Sebelum itu partai bisa dibatalkan, dan partai yang tidak dimulai dalam 30 detik batal otomatis. Pemain yang kehabisan waktu menang remis bila lawannya tidak punya materi untuk mat.
+- **Akhir partai:** skakmat, pat, materi tidak cukup, pengulangan tiga kali, aturan 50 langkah, menyerah, remis disepakati, atau waktu habis.
+- **Rating:** Elo (K = 32) per kategori, dimulai dari 1500.
+- **Pembaruan:** dikirim dengan long-polling (permintaan ditahan sampai ada perubahan, paling lama 20 detik), jadi tetap berjalan lewat proxy `/api` Next.js dan Vercel tanpa WebSocket. Permintaan yang menunggu tidak memegang koneksi database.
+
+**Dashboard** kini dibuka dengan sapaan sesuai jam di perangkat ("Selamat sore, nama"), diikuti rating bullet, blitz, rapid, dan puzzle. Main online menjadi aksi utama di kolom aksi cepat.
+
 ## Arsitektur
 
 ```
@@ -217,6 +229,7 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `src/components/ProGames.tsx` | Halaman partai, panel partai master, daftar partai |
 | `backend/app/progames.py`, `backend/app/routers/progames.py` | Importer PGN, pohon opening, dan API partai |
 | `src/components/OpeningGuide.tsx`, `backend/app/opening_guide.py` | Panduan opening: layar, fakta, dan penulis |
+| `src/components/Play.tsx`, `backend/app/play.py`, `backend/app/routers/play.py` | Main online: lobi, matchmaking, partai, jam, rating |
 | `src/components/Dashboard.tsx`, `backend/app/news.py` | Dashboard dan berita catur |
 | `src/components/AccountOverview.tsx`, `backend/app/routers/dashboard.py` | Ringkasan akun di halaman profil |
 | `src/components/AuthPage.tsx`, `src/lib/user.ts` | Halaman masuk/daftar dan status masuk bersama |

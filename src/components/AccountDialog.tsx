@@ -57,7 +57,7 @@ export function AuthForm({ mode, onUser, onMode, level, lang, t }: Pick<Props, "
   }
 
   return (
-    <form className="stack" onSubmit={submit} key={mode}>
+    <form className="stack" method="post" onSubmit={submit} key={mode}>
       <p className="dialog-lead">{a.why}</p>
       {signup && (
         <div className="stack-tight">

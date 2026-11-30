@@ -222,3 +222,63 @@ class ExplorerMove(Base):
     white: Mapped[int] = mapped_column(Integer, default=0)
     draws: Mapped[int] = mapped_column(Integer, default=0)
     black: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PlayRating(Base):
+    """A player's rating for online games in one category (bullet, blitz, rapid, classical)."""
+
+    __tablename__ = "play_ratings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    category: Mapped[str] = mapped_column(String(10), primary_key=True)
+    rating: Mapped[int] = mapped_column(Integer, default=1500)
+    games: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Seek(Base):
+    """A player waiting for an opponent at one time control."""
+
+    __tablename__ = "seeks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    base_seconds: Mapped[int] = mapped_column(Integer)
+    increment: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(String(10))
+    rating: Mapped[int] = mapped_column(Integer)
+    rating_range: Mapped[int | None] = mapped_column(Integer)  # None: any opponent
+    game_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("online_games.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+    __table_args__ = (Index("ix_seeks_open", "base_seconds", "increment", "created_at", postgresql_where="game_id IS NULL"),)
+
+
+class OnlineGame(Base):
+    """A game between two signed-in players. The server keeps the clocks."""
+
+    __tablename__ = "online_games"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    white_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    black_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    white_rating: Mapped[int] = mapped_column(Integer)
+    black_rating: Mapped[int] = mapped_column(Integer)
+    base_seconds: Mapped[int] = mapped_column(Integer)
+    increment: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(String(10))
+    rated: Mapped[bool] = mapped_column(Boolean, default=True)
+    moves: Mapped[str] = mapped_column(Text, default="")  # UCI, space separated
+    fen: Mapped[str] = mapped_column(String(100))
+    white_ms: Mapped[int] = mapped_column(BigInteger)
+    black_ms: Mapped[int] = mapped_column(BigInteger)
+    turn_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    status: Mapped[str] = mapped_column(String(10), default="active")  # active | finished | aborted
+    result: Mapped[str | None] = mapped_column(String(7))
+    reason: Mapped[str | None] = mapped_column(String(20))
+    draw_offer: Mapped[str | None] = mapped_column(String(5))  # white | black
+    white_delta: Mapped[int | None] = mapped_column(Integer)
+    black_delta: Mapped[int | None] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now(), index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
