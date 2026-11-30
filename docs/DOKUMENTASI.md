@@ -1,6 +1,8 @@
 # Dokumentasi EveryChess
 
-Dokumen ini merangkum semua yang sudah dibahas dan dibangun untuk EveryChess: tujuan produk, keputusan yang diambil, cara kerja tiap fitur, cara menjalankan dan men-deploy, serta daftar pekerjaan yang belum selesai. Isinya sesuai keadaan repositori pada 30 November 2026 (commit `eedd568`).
+Dokumen ini merangkum semua yang sudah dibahas dan dibangun untuk EveryChess: tujuan produk, keputusan yang diambil, cara kerja tiap fitur, cara menjalankan dan men-deploy, serta daftar pekerjaan yang belum selesai. Isinya sesuai keadaan repositori dan situs live pada 1 Desember 2026.
+
+**Untuk sesi chat baru:** [CLAUDE.md](../CLAUDE.md) di akar proyek berisi ringkasan, aturan kerja, dan keadaan terkini. Berkas itu dibaca otomatis oleh Claude Code.
 
 Dokumen terkait:
 
@@ -27,6 +29,7 @@ Dokumen terkait:
 12. [Keamanan dan privasi](#12-keamanan-dan-privasi)
 13. [Yang belum dikerjakan](#13-yang-belum-dikerjakan)
 14. [Riwayat pengerjaan](#14-riwayat-pengerjaan)
+15. [Status produksi (everychess.site)](#15-status-produksi-everychesssite)
 
 ---
 
@@ -50,12 +53,12 @@ Pengguna dibagi menjadi tiga level, yaitu Pemula, Lanjutan, dan Master. Level in
 | Topik | Keputusan |
 | --- | --- |
 | Bahasa | Indonesia dan Inggris. Bahasa bisa diganti di menu atas. |
-| Arah visual | "Standar kategori", setara Lichess dan Chess.com: gelap grafit, papan kayu, aksen biru `#6aa6e6`, font Figtree dan JetBrains Mono, dan glyph Informator (`?!`, `?`, `??`) sebagai ciri khas. |
+| Arah visual | "Standar kategori", setara Lichess dan Chess.com. Ada mode gelap (hitam pekat `#000` dengan kontras putih tegas) dan mode terang (nuansa perkamen hangat), yang bisa diganti di header. Papan kayu, font Figtree dan JetBrains Mono, dan glyph Informator (`?!`, `?`, `??`) sebagai ciri khas. |
 | Skill desain | Setiap pekerjaan tampilan memakai empat skill: `modern-web-guidance`, `impeccable`, `design-taste-frontend`, dan `unslop` (tercatat di CLAUDE.md global). |
-| Navigasi | Sidebar kiri yang bisa dimunculkan dan disembunyikan. Di layar kecil, sidebar berupa laci. |
+| Navigasi | Sidebar kiri yang dikelompokkan per kategori (Play, Learn & analyse, Train) dan bisa dimunculkan atau disembunyikan. Di ponsel ada navigasi bawah (Home, Play, Analysis, Study, Menu) dan menu hamburger. Home berada di `/`, Analysis di `/analysis`. |
 | Header | Satu baris yang simetris: tombol menu dan logo di kiri, bahasa dan akun di kanan. Kontrol tidak boleh turun ke baris sendiri. |
 | Pilihan level | Ada di halaman Pengaturan dan Profil, tidak di menu atas. |
-| Hosting | Neon (PostgreSQL), Railway (API dan worker), dan Vercel (frontend). Deploy ditunda. |
+| Hosting | Live di **https://everychess.site**. Frontend di Vercel, backend gratis di Render (satu container, `EC_EMBEDDED_WORKER=true`), database di Neon. Railway tetap didukung sebagai alternatif berbayar. |
 | Penjelasan AI | Gemini tier gratis, dengan templat sebagai cadangan. Claude tetap didukung (berbayar). |
 | Partai profesional | Importer PGN plus TWIC untuk pemakaian lokal. Situs publik perlu izin dari pengelola TWIC. |
 | Kapasitas database | Pohon opening untuk semua partai, plus subset partai lengkap, supaya muat di paket gratis Neon (1 GB). |
@@ -107,7 +110,7 @@ Prinsip penting:
 
 ## 4. Fitur dan cara kerjanya
 
-### 4.1 Papan analisis (`/`)
+### 4.1 Papan analisis (`/analysis`)
 
 - Papan buatan sendiri (`src/components/Board.tsx`) mendukung klik, drag, dan keyboard (grid dengan roving tabindex), pilihan promosi, panah engine, premove, suara, dan gaya bidak.
 - Engine langsung berjalan di Web Worker (`src/lib/engine.ts`). Kedalaman dan jumlah variasi mengikuti level: Pemula 16/1, Lanjutan 20/3, Master 24/5.
@@ -236,11 +239,11 @@ Pengaturan "Animasi akhir partai" punya tiga pilihan: Selalu (bawaan), Ikuti per
 
 ### 4.11 Dashboard, profil, pengaturan, dan akun
 
-- **Dashboard** (`/dashboard`):
+- **Home** (`/`, sebelumnya `/dashboard`):
   - Sapaan sesuai jam di perangkat, disertai rating.
   - Aksi cepat, dengan Main online sebagai aksi utama.
   - Ubin papan mini: puzzle sesuai rating, opening hari ini, dan partai terakhir atau partai profesional terbaru.
-  - **Berita catur** dari feed RSS ChessBase dan FIDE (judul, sumber, waktu, ringkasan pendek, dan tautan ke artikel asli). Feed di-cache 30 menit, dan bila satu sumber gagal, salinan terakhirnya tetap dipakai.
+  - **Berita catur** dari feed RSS ChessBase dan FIDE (judul, sumber, waktu, ringkasan pendek, thumbnail bila ada, dan tautan ke artikel asli). Feed di-cache 30 menit, dan bila satu sumber gagal, salinan terakhirnya tetap dipakai.
   - Novelty terbaru.
 - **Profil** (`/profile`): ringkasan akun (partai, akurasi langkah, rating puzzle dan grafiknya, partai terakhir, penilaian langkah) dan pengaturan akun.
 - **Pengaturan** (`/settings`, tersimpan di browser sebagai `ec:prefs`):
@@ -248,7 +251,13 @@ Pengaturan "Animasi akhir partai" punya tiga pilihan: Selalu (bawaan), Ikuti per
   - Koordinat, sorotan langkah terakhir, titik langkah legal, dan panah engine.
   - Premove, promosi otomatis ke menteri, dan animasi akhir partai.
   - Suara (Web Audio, dengan volume), coach bawaan, dan kemampuan.
-- **Masuk** (`/login`) dan **Daftar** (`/register`): pengalihan `?next=` hanya untuk alamat di situs ini. Formulir memakai POST, sehingga kredensial tidak pernah masuk URL.
+- **Masuk** (`/login`) dan **Daftar** (`/register`): pengalihan `?next=` hanya untuk alamat di situs ini. Formulir memakai POST, sehingga kredensial tidak pernah masuk URL. Label nama diganti menjadi **Username**. Saat daftar dan di profil, akun Lichess atau Chess.com bisa ditautkan dan partainya diimpor.
+- **Header:** pencarian cepat (Ctrl+K, misalnya untuk opening atau lompat ke halaman), pengganti mode terang/gelap, pengganti bahasa, dan tombol akun.
+
+### 4.12 Study (`/study`)
+
+- Study publik atau privat berisi bab-bab interaktif (papan dan langkah per bab), dengan kategori Opening, Endgame, Tactics, Annotated games, dan General. Ada daftar study publik, "My studies", dan pencarian.
+- Backend: `backend/app/routers/studies.py`, tabel `studies` dan `study_chapters` (migrasi `c3a7d812e4b1`). Frontend: `StudyHub.tsx` dan `StudyDetail.tsx`.
 
 ---
 
@@ -282,8 +291,9 @@ Tabel PostgreSQL (lihat `backend/app/models.py` dan migrasi Alembic):
 | `puzzles`, `puzzle_attempts` | Puzzle Lichess dan percobaan pengguna |
 | `pro_games`, `explorer_moves` | Partai profesional dan pohon opening (hash Polyglot) |
 | `online_games`, `seeks`, `play_ratings` | Partai online, antrean matchmaking, dan rating per kategori |
+| `studies`, `study_chapters` | Study dan bab-babnya |
 
-Migrasi berurutan: `52e248ff9e62` (awal), `7e54be528ea8` (penjelasan), `a9db042a095a` (puzzle), `40035e52b10f` (partai profesional), `f14426e28c10` (novelty), dan `9985a9593d63` (main online).
+Migrasi berurutan: `52e248ff9e62` (awal), `7e54be528ea8` (penjelasan), `a9db042a095a` (puzzle), `40035e52b10f` (partai profesional), `f14426e28c10` (novelty), `9985a9593d63` (main online), dan `c3a7d812e4b1` (Study).
 
 ---
 
@@ -302,6 +312,8 @@ Semua endpoint berada di bawah `/api`. Penulisan data mewajibkan body JSON atau 
 | Puzzle | `GET /puzzles/next`, `GET /puzzles/{id}`, `POST /puzzles/{id}/attempt` |
 | Main online | `GET /play/options`, `POST /play/seek`, `GET/DELETE /play/seek/{id}`, `GET /play/games/{id}?after=`, `POST /play/games/{id}/move\|resign\|abort\|draw` |
 | Berita | `GET /news?limit=` |
+| Study | `GET/POST /studies`, `GET/PATCH/DELETE /studies/{id}`, `POST /studies/{id}/chapters`, `PATCH/DELETE /studies/{id}/chapters/{chapter_id}` |
+| Dokumentasi API | `GET /docs` (Swagger), `GET /openapi.json` |
 | Kesehatan | `GET /health` |
 
 ---
@@ -325,6 +337,7 @@ Semua endpoint berada di bawah `/api`. Penulisan data mewajibkan body JSON atau 
 | `EC_DAILY_EXPLANATION_QUOTA` | 100 | Penjelasan AI per akun per hari |
 | `EC_THREAT_DEPTH` | 12 | Kedalaman pencarian ancaman lawan |
 | `EC_CORS_ORIGINS` | kosong | Tidak diperlukan selama memakai proxy Next.js |
+| `EC_EMBEDDED_WORKER` | `false` | `true` menjalankan worker analisis di dalam proses API. Stockfish hanya dinyalakan saat ada permintaan, sehingga cocok untuk satu container gratis seperti Render dan membiarkan Neon tetap bisa auto-suspend. |
 
 ### Frontend
 
@@ -337,7 +350,7 @@ Semua endpoint berada di bawah `/api`. Penulisan data mewajibkan body JSON atau 
 | Kunci | Isi |
 | --- | --- |
 | `ec:settings` | Bahasa, level, engine nyala/mati |
-| `ec:prefs` | Tampilan papan, premove, suara, coach, animasi akhir partai |
+| `ec:prefs` | Tema terang/gelap, tampilan papan, premove, suara, coach, animasi akhir partai |
 | `ec:sidebar` | Sidebar terbuka atau tertutup |
 | `ec:pgn`, `ec:saved` | Partai terakhir di papan analisis |
 | `ec:puzzle-rating` | Rating puzzle bila belum masuk |
@@ -386,14 +399,14 @@ Untuk menguji main online dengan dua pemain di satu browser, buka satu pemain di
 
 ## 11. Deploy
 
-Langkah lengkap ada di [DEPLOY.md](../DEPLOY.md). Ringkasnya:
+Situs sudah live di **https://everychess.site**. Langkah lengkap ada di [DEPLOY.md](../DEPLOY.md), termasuk opsi gratis lewat Render. Ringkasnya:
 
 1. **Neon:** buat project Postgres 17 di Singapura dan salin connection string-nya.
-2. **Railway:** buat layanan `api` (dari `backend/Dockerfile`, menjalankan migrasi lalu API) dan layanan `worker` (`python -m app.worker`), lalu isi variabel `EC_*`.
-3. **Vercel:** impor repositori dan isi `BACKEND_URL` dengan domain Railway.
+2. **Render (gratis):** satu Web Service dari `backend/Dockerfile` dengan `EC_EMBEDDED_WORKER=true`. Layanan tidur setelah 15 menit tanpa aktivitas, dan permintaan pertama setelahnya butuh sekitar 30–50 detik. Alternatif berbayar: Railway dengan layanan `api` dan `worker` terpisah.
+3. **Vercel:** impor repositori, isi `BACKEND_URL` dengan domain backend, dan sambungkan domain everychess.site. Situs juga punya `robots.txt` dan `sitemap.xml`.
 4. **Data:** jalankan impor puzzle (dan partai profesional, bila sudah ada izin) dari komputer Anda ke Neon.
 
-Perkiraan biaya: Neon dan Vercel gratis. Railway kemungkinan butuh paket Hobby ($5 per bulan).
+Perkiraan biaya: Neon, Vercel, dan Render Free gratis. Railway butuh paket Hobby ($5 per bulan).
 
 ---
 
@@ -413,9 +426,13 @@ Perkiraan biaya: Neon dan Vercel gratis. Railway kemungkinan butuh paket Hobby (
 
 ### Infrastruktur dan operasional
 
-- [ ] **Deploy belum dilakukan** (Neon, Railway, dan Vercel). Panduannya sudah siap di DEPLOY.md.
-- [ ] **Kunci Gemini belum dipasang**, sehingga semua penjelasan langkah, penjelasan opening, dan panduan masih memakai templat. Setelah kunci dipasang, jalankan batch `explain` dan `explain --guide` secara bertahap. Untuk 2 bahasa × 3.865 variasi, ini butuh beberapa hari di tier gratis.
-- [ ] **Impor ke produksi** untuk puzzle dan partai profesional.
+- [x] ~~Deploy~~: sudah live di everychess.site (1 Desember 2026).
+- [ ] **Batch penjelasan AI belum dijalankan.** Kunci AI sudah terpasang di server (`can_generate: true`), tetapi semua penjelasan opening dan panduan masih templat. Jalankan `explain` dan `explain --guide` terhadap database produksi secara bertahap. Untuk 2 bahasa × 3.865 variasi, ini butuh beberapa hari di tier gratis.
+- [ ] **Fitur yang butuh akun belum diuji di produksi:** daftar dan masuk, simpan partai, analisis server (worker tertanam di Render), penjelasan AI per langkah, rating puzzle di akun, Study pribadi, dan main online.
+- [ ] **Perbaikan kecil:** judul tab Home masih "Analisis catur dengan Stockfish", `/favicon.ico` mengembalikan 404 (ikon SVG sudah ada), dan belum ada `og:image` untuk pratinjau tautan.
+- [ ] **Render Free tidur** setelah 15 menit. Main online dan long-polling bisa terasa lambat pada permintaan pertama, sehingga untuk main online yang serius sebaiknya pakai host yang selalu menyala.
+- [x] ~~Impor puzzle ke produksi~~: sudah (puzzle tersedia di everychess.site).
+- [ ] **Partai profesional di produksi masih kosong**, sehingga novelty, partai terbaru, panel "Partai master", dan data partai di panduan opening masih kosong.
 - [ ] **Izin TWIC** untuk menampilkan partainya di situs publik. Alternatifnya, cari sumber berlisensi terbuka.
 - [ ] **Header rahasia** antara Vercel dan API, supaya `X-Forwarded-For` tidak bisa dipalsukan oleh orang yang memanggil domain Railway langsung.
 - [ ] **Rate limiter dan cache berita** masih di memori proses, sehingga hanya akurat untuk satu replika. Untuk beberapa replika perlu Redis atau tabel database.
@@ -486,3 +503,29 @@ Perkiraan biaya: Neon dan Vercel gratis. Railway kemungkinan butuh paket Hobby (
 | `bc9de77` | Navigasi sidebar |
 | `2ee603b` | Pengaturan, coach, dan main lawan coach |
 | `8a65a3c`, `eedd568` | Animasi akhir partai dan susunan ala turnamen |
+| `50174cd` | Deploy gratis: worker tertanam, metadata domain, panduan Render, robots dan sitemap |
+| `5ca362c` | Home di `/`, Analysis pindah ke `/analysis` |
+| `045db6e` | Thumbnail berita, mode terang/gelap, tombol bahasa baru, pencarian cepat |
+| `5db23bf`, `0a6dbfd`, `2d9f29d` | Palet terang dan gelap, ritme sidebar, navigasi bawah di ponsel |
+| `127acb0`, `d9106c7` | Fitur Study publik/privat, sidebar per kategori |
+| `cfe799f` | Favicon logo EveryChess, tombol menu seragam, "Dashboard" menjadi "Home" |
+| `d2fdab2` | Label Username, tautkan dan impor partai Lichess/Chess.com saat daftar dan di profil |
+| `f1a5435` | Perbaikan scroll Blindfold di ponsel |
+
+---
+
+## 15. Status produksi (everychess.site)
+
+Diperiksa pada 1 Desember 2026, sebagai pengunjung yang belum masuk.
+
+| Bagian | Hasil |
+| --- | --- |
+| Semua halaman (Home, Analysis, Opening, Panduan, Partai, Puzzle, Blindfold, Main, Study, Pengaturan, Profil, Masuk, Daftar) | 200, di bawah 2 detik |
+| HTTPS | HSTS aktif. `http://` dan `www.` dialihkan ke `https://everychess.site` |
+| Stockfish di browser | Berjalan sampai kedalaman 20, dengan panel coach |
+| API publik (health, berita, puzzle, partai terkenal, opening, explorer) | Semua 200 |
+| Main lawan coach | Berjalan (coach membalas dan berkomentar) |
+| Tampilan ponsel | Header simetris dan navigasi bawah tampil |
+| Konsol | Hanya 401 dari pengecekan sesi pengunjung, dan itu wajar |
+| Belum diuji | Semua fitur yang butuh akun (lihat bagian 13) |
+
