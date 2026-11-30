@@ -76,6 +76,37 @@ Halaman **Blindfold** (`/blindfold`) untuk bermain melawan Stockfish di browser 
 - Langkah engine bisa dibacakan dengan suara browser (Web Speech API).
 - Setelah partai selesai, partai bisa dibuka di papan analisis dengan satu klik.
 
+## Fitur tahap 4c: puzzle
+
+Halaman **Puzzle** (`/puzzles`) memakai [database puzzle Lichess](https://database.lichess.org/#puzzles) (CC0).
+
+- Impor mengambil sekitar 7.000 puzzle per rentang 100 rating. Yang diambil hanya puzzle yang populer, sering dimainkan, dan ratingnya sudah stabil. Berkas Lichess (310 MB) dibaca sambil diunduh dan tidak pernah disimpan utuh di disk.
+- Puzzle disajikan di sekitar rating puzzle pemain, bisa disaring per tema (garpu, ikatan, mat dalam 2, akhir benteng, dan lainnya). Puzzle yang sudah dicoba tidak muncul lagi untuk akun yang sama.
+- Rating puzzle memakai rumus Elo (K = 24) dan hanya percobaan pertama yang dihitung. Pemain yang masuk menyimpannya di akun, sedangkan yang belum masuk menyimpannya di browser.
+- Setelah puzzle selesai, tema taktisnya dijelaskan, dan posisinya bisa dibuka di papan analisis.
+
+```bash
+cd backend
+python -m app.puzzles import                 # ke database di EC_DATABASE_URL
+python -m app.puzzles import --per-band 3000 # lebih sedikit, misalnya untuk paket gratis
+```
+
+## Fitur tahap 4d: database partai profesional
+
+Halaman **Partai** (`/games`) mencari partai menurut pemain, turnamen, dan tahun. Halaman opening menampilkan dua hal tambahan: statistik langkah master dari posisi yang sedang dilihat (jumlah partai dan skor putih/remis/hitam), dan partai terkuat dalam variasi itu.
+
+- Importer PGN (`backend/app/progames.py`) hanya menyimpan partai over-the-board yang selesai dan dimulai dari posisi awal. Kedua pemain harus bergelar (GM, IM, WGM, WIM) atau sama-sama punya rating minimal `--min-elo` (bawaan 2300). Partai online (Lichess, Chess.com, situs bertanda INT, Titled Tuesday, bullet) disaring.
+- Pohon opening menghitung setiap langkah sampai langkah ke-30 (`--max-ply`) memakai hash posisi Polyglot, jadi transposisi ikut terhitung. `prune --min-games N` membuang posisi yang jarang dimainkan supaya database tetap kecil.
+- Partai yang sama dari dua sumber hanya disimpan sekali, karena tiap partai dikenali dari hash pemain, tanggal, dan langkahnya.
+
+```bash
+cd backend
+python -m app.progames import twic1672g.zip twic1671g.zip   # berkas .pgn atau .zip, atau satu folder
+python -m app.progames prune --min-games 2
+```
+
+**Lisensi data.** Database ini tidak berisi partai bawaan. Sumber gratis terbesar adalah [TWIC](https://theweekinchess.com/twic), dengan lebih dari 4 juta partai sejak 1994. TWIC gratis hanya untuk pemakaian pribadi ("all rights reserved"), jadi impor TWIC ke situs publik perlu izin dari pengelolanya. Kapasitas juga perlu diperhitungkan: paket gratis Neon hanya 1 GB, sedangkan satu juta partai memakan sekitar 500 MB ditambah pohon opening. Untuk paket gratis, impor subset dengan `--min-elo 2500` dan jalankan `prune`.
+
 ## Arsitektur
 
 ```
@@ -144,6 +175,10 @@ Panduan lengkap Neon + Railway + Vercel ada di [DEPLOY.md](DEPLOY.md). Ringkasny
 | `src/components/Topbar.tsx`, `src/lib/settings.ts` | Navigasi dan pengaturan level/bahasa bersama |
 | `backend/app/openings.py`, `backend/app/opening_explainer.py` | Data opening, analisis, dan penjelasan per variasi |
 | `backend/data/` | Data opening (CC0) dan evaluasi Stockfish yang di-commit |
+| `src/components/Puzzles.tsx`, `src/lib/puzzleThemes.ts` | Layar puzzle dan label tema |
+| `backend/app/puzzles.py`, `backend/app/routers/puzzles.py` | Impor dan API puzzle |
+| `src/components/ProGames.tsx` | Halaman partai, panel partai master, daftar partai |
+| `backend/app/progames.py`, `backend/app/routers/progames.py` | Importer PGN, pohon opening, dan API partai |
 | `src/components/Blindfold.tsx` | Latihan blindfold melawan engine |
 | `scripts/build-openings.mjs` | Menyalin data opening ke `public/data` saat dev/build |
 

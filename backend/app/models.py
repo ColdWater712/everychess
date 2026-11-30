@@ -2,7 +2,8 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -27,6 +28,7 @@ class User(Base):
     lang: Mapped[str] = mapped_column(String(4), default="id")
     lichess_username: Mapped[str | None] = mapped_column(String(40))
     chesscom_username: Mapped[str | None] = mapped_column(String(40))
+    puzzle_rating: Mapped[int] = mapped_column(Integer, default=1500, server_default="1500")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
 
     games: Mapped[list["UserGame"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
@@ -138,3 +140,83 @@ class Feedback(Base):
     value: Mapped[int] = mapped_column(Integer)  # 1 helpful, -1 wrong or unclear
     note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
+class Puzzle(Base):
+    """A puzzle from the Lichess puzzle database (CC0). `moves`: UCI, the first is the opponent's move."""
+
+    __tablename__ = "puzzles"
+
+    id: Mapped[str] = mapped_column(String(8), primary_key=True)
+    fen: Mapped[str] = mapped_column(String(100))
+    moves: Mapped[str] = mapped_column(String(200))
+    rating: Mapped[int] = mapped_column(Integer)
+    rating_deviation: Mapped[int] = mapped_column(Integer)
+    popularity: Mapped[int] = mapped_column(Integer)
+    plays: Mapped[int] = mapped_column(Integer)
+    themes: Mapped[list[str]] = mapped_column(ARRAY(String(40)))
+    opening: Mapped[str | None] = mapped_column(String(120))
+    game_url: Mapped[str | None] = mapped_column(String(80))
+    # Uniform random number for cheap random picks within a rating band
+    rnd: Mapped[float] = mapped_column(Float)
+
+    __table_args__ = (
+        Index("ix_puzzles_rating_rnd", "rating", "rnd"),
+        Index("ix_puzzles_themes", "themes", postgresql_using="gin"),
+    )
+
+
+class PuzzleAttempt(Base):
+    __tablename__ = "puzzle_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    puzzle_id: Mapped[str] = mapped_column(ForeignKey("puzzles.id", ondelete="CASCADE"))
+    solved: Mapped[bool] = mapped_column(Boolean)
+    rating_before: Mapped[int] = mapped_column(Integer)
+    rating_after: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
+class ProGame(Base):
+    """An over-the-board game between professional players, imported from PGN files."""
+
+    __tablename__ = "pro_games"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # SHA-1 of players, date and moves, so the same game from two sources is stored once
+    hash: Mapped[str] = mapped_column(String(40), unique=True)
+    white: Mapped[str] = mapped_column(String(80))
+    black: Mapped[str] = mapped_column(String(80))
+    white_elo: Mapped[int | None] = mapped_column(Integer)
+    black_elo: Mapped[int | None] = mapped_column(Integer)
+    white_title: Mapped[str | None] = mapped_column(String(4))
+    black_title: Mapped[str | None] = mapped_column(String(4))
+    event: Mapped[str] = mapped_column(String(120))
+    site: Mapped[str] = mapped_column(String(120))
+    date: Mapped[str] = mapped_column(String(10))
+    year: Mapped[int | None] = mapped_column(Integer, index=True)
+    round: Mapped[str] = mapped_column(String(20))
+    result: Mapped[str] = mapped_column(String(7))
+    eco: Mapped[str | None] = mapped_column(String(3))
+    opening_slug: Mapped[str | None] = mapped_column(String(120), index=True)
+    ply_count: Mapped[int] = mapped_column(Integer)
+    moves: Mapped[str] = mapped_column(Text)  # SAN, space separated
+    source: Mapped[str] = mapped_column(String(60))
+
+    __table_args__ = (
+        Index("ix_pro_games_white_lower", func.lower(white)),
+        Index("ix_pro_games_black_lower", func.lower(black)),
+    )
+
+
+class ExplorerMove(Base):
+    """How often each move was played from a position in the professional games, and how it scored."""
+
+    __tablename__ = "explorer_moves"
+
+    key: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # Polyglot hash of the position, signed
+    move: Mapped[str] = mapped_column(String(5), primary_key=True)  # UCI
+    white: Mapped[int] = mapped_column(Integer, default=0)
+    draws: Mapped[int] = mapped_column(Integer, default=0)
+    black: Mapped[int] = mapped_column(Integer, default=0)

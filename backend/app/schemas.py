@@ -47,6 +47,7 @@ class UserOut(BaseModel):
     lang: str
     lichess_username: str | None
     chesscom_username: str | None
+    puzzle_rating: int
 
 
 class GameIn(BaseModel):

@@ -11,7 +11,29 @@ export type User = {
   lang: Lang;
   lichess_username: string | null;
   chesscom_username: string | null;
+  puzzle_rating: number;
 };
+
+export type ExplorerData = { white: number; draws: number; black: number; moves: { uci: string; san: string; white: number; draws: number; black: number }[] };
+export type ProGame = {
+  id: number;
+  white: string;
+  black: string;
+  white_elo: number | null;
+  black_elo: number | null;
+  white_title: string | null;
+  black_title: string | null;
+  event: string;
+  date: string;
+  result: string;
+  eco: string | null;
+  opening_slug: string | null;
+  ply_count: number;
+};
+export type ProGameDetail = ProGame & { site: string; round: string; pgn: string };
+
+export type PuzzleData = { id: string; fen: string; moves: string[]; rating: number; themes: string[]; opening: string | null; game_url: string | null };
+export type PuzzleAttempt = { rating_before: number; rating_after: number; counted: boolean };
 
 export type AnalysisStatus = "queued" | "running" | "done" | "failed";
 
@@ -114,6 +136,22 @@ export const api = {
   analysis: (id: string) => call<ServerAnalysis>("GET", `/api/analyses/${id}`),
   explain: (b: { analysis_id: string; ply: number; lang: Lang; level: Level }) => call<MoveExplanation>("POST", "/api/explanations", b),
   feedback: (key: string, value: 1 | -1) => call<void>("POST", `/api/explanations/${key}/feedback`, { value }),
+  explorer: (fen: string) => call<ExplorerData>("GET", `/api/explorer?fen=${encodeURIComponent(fen)}`),
+  proGames: (q: { opening?: string; player?: string; event?: string; year_from?: number; year_to?: number; limit?: number; offset?: number }) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") p.set(k, String(v));
+    return call<{ games: ProGame[]; has_more: boolean }>("GET", `/api/pro-games?${p}`);
+  },
+  proGame: (id: number) => call<ProGameDetail>("GET", `/api/pro-games/${id}`),
+  nextPuzzle: (q: { rating?: number; theme?: string; exclude?: string }) => {
+    const p = new URLSearchParams();
+    if (q.rating) p.set("rating", String(q.rating));
+    if (q.theme) p.set("theme", q.theme);
+    if (q.exclude) p.set("exclude", q.exclude);
+    return call<PuzzleData>("GET", `/api/puzzles/next?${p}`);
+  },
+  puzzle: (id: string) => call<PuzzleData>("GET", `/api/puzzles/${encodeURIComponent(id)}`),
+  puzzleAttempt: (id: string, solved: boolean) => call<PuzzleAttempt>("POST", `/api/puzzles/${encodeURIComponent(id)}/attempt`, { solved }),
   openingExplanation: (slug: string, lang: Lang, level: Level) =>
     call<OpeningExplanation>("GET", `/api/openings/${encodeURIComponent(slug)}/explanation?lang=${lang}&level=${level}`),
   generateOpeningExplanation: (slug: string, lang: Lang, level: Level) =>

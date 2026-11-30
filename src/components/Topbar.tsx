@@ -6,11 +6,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { Level } from "@/lib/accounts";
 import type { Dict, Lang } from "@/lib/i18n";
 
-export type Section = "analysis" | "openings" | "puzzles" | "blindfold";
+export type Section = "analysis" | "openings" | "games" | "puzzles" | "blindfold";
 
 const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
   { id: "analysis", href: "/", label: (t) => t.navAnalysis },
   { id: "openings", href: "/openings", label: (t) => t.navOpenings },
+  { id: "games", href: "/games", label: (t) => t.navGames },
+  { id: "puzzles", href: "/puzzles", label: (t) => t.navPuzzles },
   { id: "blindfold", href: "/blindfold", label: (t) => t.navBlindfold },
 ];
 

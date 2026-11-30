@@ -75,6 +75,18 @@ Paket Free hanya memberi $1 per bulan, dan Trial memberi $5 sekali. Dua layanan 
 3. Status berubah dari antrean ke kemajuan per langkah, lalu muncul "Hasil server · Stockfish 17.1".
 4. Muat ulang halaman, buka **Partai saya**, buka partai tadi: hasil analisis harus ikut tampil.
 
+## 5. Data opening, puzzle, dan partai
+
+- **Opening**: sudah ada di repositori (`backend/data`), tidak perlu langkah tambahan.
+- **Puzzle**: jalankan sekali dari komputer Anda, dengan `EC_DATABASE_URL` mengarah ke Neon:
+  ```bash
+  cd backend
+  EC_DATABASE_URL="<connection string Neon>" python -m app.puzzles import --per-band 5000
+  ```
+  Sekitar 120 ribu puzzle memakan ±45 MB. Bawaannya `--per-band 7000` (±164 ribu puzzle, 60 MB).
+- **Partai profesional**: impor dengan `python -m app.progames import ...` dengan cara yang sama. Periksa dulu lisensi sumber PGN-nya (lihat README) dan sisa kuota 1 GB Neon.
+- **Penjelasan opening dengan AI**: `python -m app.openings explain --limit 400` sekali sehari sampai semua variasi terisi.
+
 ## Masalah umum
 
 | Gejala | Penyebab dan perbaikan |

@@ -7,8 +7,10 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Board } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { Topbar } from "./Topbar";
+import { ExplorerPanel, GameList } from "./ProGames";
+import Link from "next/link";
 import { verbalScore } from "./EnginePanel";
-import { ApiError, api, type OpeningExplanation } from "@/lib/api";
+import { ApiError, api, type OpeningExplanation, type ProGame } from "@/lib/api";
 import { DICTS } from "@/lib/i18n";
 import { ancestry, continuations, identify, loadRepertoire, numbered, search, type Opening, type Repertoire } from "@/lib/openings";
 import { formatScore } from "@/lib/review";
@@ -43,6 +45,7 @@ export function Openings() {
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [variationGames, setVariationGames] = useState<Record<string, ProGame[] | "error">>({});
 
   useEffect(() => {
     loadRepertoire().then(setRep, () => setFailed(true));
@@ -85,6 +88,20 @@ export function Openings() {
       live = false;
     };
   }, [current, key, explanations, settings.lang, settings.level]);
+
+  const exactSlug = current && found?.exact ? current.slug : null;
+  useEffect(() => {
+    if (!exactSlug || variationGames[exactSlug]) return;
+    let live = true;
+    api.proGames({ opening: exactSlug, limit: 5 }).then(
+      (r) => live && setVariationGames((m) => ({ ...m, [exactSlug]: r.games })),
+      () => live && setVariationGames((m) => ({ ...m, [exactSlug]: "error" })),
+    );
+    return () => {
+      live = false;
+    };
+  }, [exactSlug, variationGames]);
+  const gamesHere = exactSlug ? variationGames[exactSlug] : undefined;
 
   async function askAi() {
     if (!current) return;
@@ -333,6 +350,19 @@ export function Openings() {
               ) : (
                 <p className="verdict-note">{o.nextEmpty}</p>
               )}
+            </section>
+          )}
+          <ExplorerPanel fen={fen} onPlay={(m) => go([...san, m])} t={t} />
+
+          {exactSlug && Array.isArray(gamesHere) && gamesHere.length > 0 && (
+            <section className="panel" aria-labelledby="variation-games">
+              <h3 id="variation-games" className="panel-label">
+                {t.games.inOpening}
+              </h3>
+              <GameList games={gamesHere} t={t} />
+              <Link className="crumbs-link" href={`/games?opening=${exactSlug}`}>
+                {t.games.seeAll}
+              </Link>
             </section>
           )}
         </div>
