@@ -42,7 +42,7 @@
   --t-fast: 120ms;
   --t-med: 200ms;
 
-  --board: min(calc(100svh - 240px), calc(100vw - 560px), 720px);
+  --board: min(calc(100svh - 240px), calc(100vw - 560px - var(--sidenav-offset, 0px)), 720px);
 }
 
 * { box-sizing: border-box; }
@@ -964,3 +964,59 @@ a.btn { text-decoration: none; }
 .home-name { color: var(--text); }
 .home-sub { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-2); font-size: 14px; }
 @media (max-width: 720px) { .home-hello { font-size: 22px; } }
+
+/* ---------- Side navigation ---------- */
+:root { --sidenav-w: 232px; --sidenav-offset: 0px; }
+.topbar-start { display: flex; align-items: center; gap: 8px; }
+.sidenav-sheet { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 12px; }
+.sidenav-head { display: none; align-items: center; justify-content: space-between; padding: 0 4px 4px; }
+.sidenav-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav-list a {
+  display: flex; align-items: center; gap: 12px; height: 40px; padding-inline: 12px; border-radius: var(--r-md);
+  color: var(--text-2); text-decoration: none; font-size: 14.5px; font-weight: 500;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sidenav-list a:hover { background: var(--surface-2); color: var(--text); }
+.sidenav-list a[aria-current="page"] { background: var(--surface-3); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.sidenav-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (forced-colors: active) { .sidenav-list a[aria-current="page"] { outline: 2px solid CanvasText; } }
+
+/* Wide screens: a sidebar beside the page, hidden with the toggle and remembered */
+@media (min-width: 1080px) {
+  html:not([data-sidebar="closed"]) { --sidenav-offset: var(--sidenav-w); }
+  html:not([data-sidebar="closed"]) body { padding-left: var(--sidenav-w); }
+  .sidenav {
+    position: fixed; top: 57px; bottom: 0; left: 0; width: var(--sidenav-w); z-index: 9;
+    background: var(--surface-1); border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  html[data-sidebar="closed"] .sidenav { display: none; }
+}
+
+/* Narrow screens: a drawer over the page (a manual popover, made modal in script) */
+@media (max-width: 1079.98px) {
+  .sidenav:not(:is(:popover-open, .\:popover-open)) { display: none; }
+  .sidenav:is(:popover-open, .\:popover-open) {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden;
+  }
+  .sidenav::backdrop { background: rgb(0 0 0 / 0.5); }
+  .sidenav-sheet {
+    width: min(280px, 85dvw); height: 100svh; overflow-y: auto;
+    background: var(--surface-1); border-right: 1px solid var(--line-strong);
+  }
+  .sidenav-head { display: flex; }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidenav-sheet { transition: translate 200ms var(--ease); }
+    @starting-style { .sidenav:popover-open .sidenav-sheet { translate: -100% 0; } }
+  }
+}
+
+/* The header is one row everywhere now that the links live in the sidebar */
+@media (max-width: 720px) {
+  .topbar-row { display: flex; grid-template-areas: none; height: 56px; padding: 0 12px; gap: 8px; }
+  .topbar-row > .topbar-controls { margin-left: auto; }
+}
+@media (min-width: 1080px) {
+  /* The header spans the full width above the sidebar */
+  html:not([data-sidebar="closed"]) .topbar { margin-left: calc(-1 * var(--sidenav-w)); }
+}

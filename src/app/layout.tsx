@@ -23,7 +23,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${uiFont.variable} ${numFont.variable}`}>
+    <html lang="id" className={`${uiFont.variable} ${numFont.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Restores a hidden sidebar before the first paint, so the page does not jump */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('ec:sidebar')==='closed')document.documentElement.dataset.sidebar='closed'}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -1,22 +1,26 @@
 "use client";
 
-import { LogIn, Menu, UserRound } from "lucide-react";
+import { BookOpen, Database, EyeOff, LayoutDashboard, LogIn, Microscope, PanelLeft, Puzzle, Swords, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Dict, Lang } from "@/lib/i18n";
 import { useUser } from "@/lib/user";
 
 export type Section = "play" | "analysis" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth";
 
-const LINKS: { id: Section; href: string; label: (t: Dict) => string }[] = [
-  { id: "dashboard", href: "/dashboard", label: (t) => t.home.nav },
-  { id: "play", href: "/play", label: (t) => t.play.nav },
-  { id: "analysis", href: "/", label: (t) => t.navAnalysis },
-  { id: "openings", href: "/openings", label: (t) => t.navOpenings },
-  { id: "games", href: "/games", label: (t) => t.navGames },
-  { id: "puzzles", href: "/puzzles", label: (t) => t.navPuzzles },
-  { id: "blindfold", href: "/blindfold", label: (t) => t.navBlindfold },
+const LINKS: { id: Section; href: string; icon: LucideIcon; label: (t: Dict) => string }[] = [
+  { id: "dashboard", href: "/dashboard", icon: LayoutDashboard, label: (t) => t.home.nav },
+  { id: "play", href: "/play", icon: Swords, label: (t) => t.play.nav },
+  { id: "analysis", href: "/", icon: Microscope, label: (t) => t.navAnalysis },
+  { id: "openings", href: "/openings", icon: BookOpen, label: (t) => t.navOpenings },
+  { id: "games", href: "/games", icon: Database, label: (t) => t.navGames },
+  { id: "puzzles", href: "/puzzles", icon: Puzzle, label: (t) => t.navPuzzles },
+  { id: "blindfold", href: "/blindfold", icon: EyeOff, label: (t) => t.navBlindfold },
 ];
+
+/** Wide screens show the sidebar beside the page; narrower ones open it as a drawer over the page. */
+const WIDE = "(min-width: 1080px)";
+const STORE = "ec:sidebar";
 
 type Props = {
   t: Dict;
@@ -25,140 +29,190 @@ type Props = {
   onLang: (l: Lang) => void;
   skipTo: string;
   skipLabel: string;
-  /** Page actions on the right, before the level and language controls end the row */
+  /** Page actions on the right, before the language and account controls */
   children?: ReactNode;
 };
 
 export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }: Props) {
   const { status, user } = useUser();
-  const header = useRef<HTMLElement>(null);
-  const row = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(true);
 
-  // Inline links when the whole row fits, a popover menu when it does not (no fixed breakpoint)
   useEffect(() => {
     // Older browsers without the Popover API get the polyfill, loaded only when needed
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) import("@oddbird/popover-polyfill");
   }, []);
 
+  // The drawer (narrow screens) is a non-modal popover made modal by hand: the rest of the page is inert while it is open
+  function others(): HTMLElement[] {
+    const el = nav.current;
+    return el?.parentElement ? ([...el.parentElement.children].filter((c) => c !== el) as HTMLElement[]) : [];
+  }
+
+  function closeDrawer(returnFocus = true) {
+    const el = nav.current;
+    if (!el || !el.hasAttribute("aria-modal")) return;
+    el.hidePopover?.();
+    el.removeAttribute("aria-modal");
+    others().forEach((o) => (o.inert = false));
+    setExpanded(false);
+    if (returnFocus) toggle.current?.focus();
+  }
+
+  function openDrawer() {
+    const el = nav.current;
+    if (!el) return;
+    el.showPopover();
+    el.setAttribute("aria-modal", "true");
+    others().forEach((o) => (o.inert = true));
+    setExpanded(true);
+    el.querySelector<HTMLElement>(".sidenav-close")?.focus();
+  }
+
+  // Sidebar or drawer, following the screen width
   useEffect(() => {
-    const h = header.current!;
-    const r = row.current!;
-    const ul = list.current!;
-    let lastWidth = 0;
-    const sync = () => {
-      const width = h.clientWidth;
-      const wide = h.classList.contains("is-wide");
-      if (!wide && width <= lastWidth) return;
-      lastWidth = width;
-      const wasOpen = ul.matches(":is(:popover-open, .\\:popover-open)");
-      h.classList.add("is-wide", "is-measuring");
-      ul.removeAttribute("popover");
-      const fits = r.scrollWidth <= r.clientWidth;
-      if (!fits) {
-        h.classList.remove("is-wide");
-        ul.setAttribute("popover", "auto");
-        if (wasOpen) ul.showPopover();
+    const el = nav.current!;
+    const mq = window.matchMedia(WIDE);
+    const apply = () => {
+      if (mq.matches) {
+        closeDrawer(false);
+        el.removeAttribute("popover");
+        el.removeAttribute("role");
+        setExpanded(document.documentElement.dataset.sidebar !== "closed");
+      } else {
+        el.setAttribute("popover", "manual");
+        el.setAttribute("role", "dialog");
+        setExpanded(false);
       }
-      requestAnimationFrame(() => h.classList.remove("is-measuring"));
-      h.classList.add("is-ready");
     };
-    // On phones the link row can scroll: mark which side is hidden, and bring the current page into view
-    const nav = ul.parentElement!;
-    const edges = () => {
-      const more = nav.scrollWidth - nav.clientWidth > 2;
-      const start = nav.scrollLeft > 2;
-      const end = nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2;
-      if (!more) delete nav.dataset.overflow;
-      else nav.dataset.overflow = start && end ? "both" : start ? "start" : "end";
+    apply();
+    mq.addEventListener("change", apply);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDrawer();
     };
-    let centred = false;
-    const centre = () => {
-      const link = ul.querySelector<HTMLElement>('[aria-current="page"]');
-      if (centred || !link || !h.classList.contains("is-wide")) return;
-      centred = true;
-      if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, link.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + link.offsetWidth / 2);
-    };
-    nav.addEventListener("scroll", edges, { passive: true });
-    const ro = new ResizeObserver(() => {
-      sync();
-      centre();
-      edges();
-    });
-    ro.observe(h);
-    ro.observe(ul);
+    document.addEventListener("keydown", onKey);
     return () => {
-      ro.disconnect();
-      nav.removeEventListener("scroll", edges);
+      mq.removeEventListener("change", apply);
+      document.removeEventListener("keydown", onKey);
+      others().forEach((o) => (o.inert = false));
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; the handlers read refs
   }, []);
 
+  function onToggle() {
+    if (window.matchMedia(WIDE).matches) {
+      const closed = document.documentElement.dataset.sidebar !== "closed";
+      if (closed) document.documentElement.dataset.sidebar = "closed";
+      else delete document.documentElement.dataset.sidebar;
+      try {
+        localStorage.setItem(STORE, closed ? "closed" : "open");
+      } catch {}
+      setExpanded(!closed);
+    } else if (nav.current?.hasAttribute("aria-modal")) {
+      closeDrawer();
+    } else {
+      openDrawer();
+    }
+  }
+
   return (
-    <header className="topbar" ref={header}>
-      <div className="topbar-row" ref={row}>
-        <a className="skip" href={skipTo}>
-          {skipLabel}
-        </a>
-        <Link className="brand" href="/">
-          <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="0" y="0" width="8" height="8" />
-            <rect x="8" y="8" width="8" height="8" />
-            <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
-          </svg>
-          EveryChess
-        </Link>
-        <nav className="topnav" aria-label="EveryChess">
-          <button className="btn btn-quiet btn-sm topnav-toggle" type="button" popoverTarget="topnav-list" aria-controls="topnav-list">
-            <Menu size={16} aria-hidden="true" />
-            <span>{t.navMenu}</span>
-          </button>
-          <ul id="topnav-list" className="topnav-list" ref={list} {...{ popover: "auto" }}>
-            {LINKS.map((l) => (
-              <li key={l.id}>
-                <Link href={l.href} aria-current={l.id === current ? "page" : undefined} onClick={() => list.current?.hidePopover?.()}>
-                  {l.label(t)}
+    <>
+      <header className="topbar">
+        <div className="topbar-row">
+          <a className="skip" href={skipTo}>
+            {skipLabel}
+          </a>
+          <div className="topbar-start">
+            <button
+              ref={toggle}
+              type="button"
+              className="icon-btn sidenav-toggle"
+              aria-controls="sidenav"
+              aria-expanded={expanded}
+              aria-label={expanded ? t.navHide : t.navShow}
+              title={expanded ? t.navHide : t.navShow}
+              onClick={onToggle}
+            >
+              <PanelLeft size={18} aria-hidden="true" />
+            </button>
+            <Link className="brand" href="/dashboard">
+              <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="0" y="0" width="8" height="8" />
+                <rect x="8" y="8" width="8" height="8" />
+                <rect x="0.5" y="0.5" width="15" height="15" fill="none" />
+              </svg>
+              EveryChess
+            </Link>
+          </div>
+          <div className="topbar-controls">
+            <fieldset className="segmented segmented-lang" aria-label={t.language}>
+              <legend className="sr-only">{t.language}</legend>
+              {(["id", "en"] as const).map((l) => (
+                <label key={l}>
+                  <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => onLang(l)} />
+                  <span lang={l}>{l.toUpperCase()}</span>
+                </label>
+              ))}
+            </fieldset>
+            {children}
+            {user ? (
+              <Link
+                className="btn btn-quiet profile-link"
+                href="/profile"
+                aria-label={`${t.profile.title}: ${user.display_name}`}
+                title={t.profile.title}
+                aria-current={current === "profile" ? "page" : undefined}
+              >
+                <UserRound size={16} aria-hidden="true" />
+                <span className="profile-link-label">{user.display_name}</span>
+              </Link>
+            ) : (
+              <Link
+                className="btn btn-quiet profile-link"
+                href="/login"
+                aria-label={t.account.signIn}
+                title={t.account.signIn}
+                aria-current={current === "auth" ? "page" : undefined}
+                data-pending={status === "loading" || undefined}
+              >
+                <LogIn size={16} aria-hidden="true" />
+                <span className="profile-link-label">{t.account.signIn}</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <nav
+        id="sidenav"
+        ref={nav}
+        className="sidenav"
+        aria-label="EveryChess"
+        onClick={(e) => {
+          // A tap on the dimmed area beside the drawer closes it
+          if (e.target === e.currentTarget) closeDrawer();
+        }}
+      >
+        <div className="sidenav-sheet">
+          <div className="sidenav-head">
+            <span className="brand">EveryChess</span>
+            <button type="button" className="icon-btn sidenav-close" aria-label={t.navClose} onClick={() => closeDrawer()}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <ul className="sidenav-list">
+            {LINKS.map(({ id, href, icon: Icon, label }) => (
+              <li key={id}>
+                <Link href={href} aria-current={id === current ? "page" : undefined} onClick={() => closeDrawer(false)}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label(t)}</span>
                 </Link>
               </li>
             ))}
           </ul>
-        </nav>
-        <div className="topbar-controls">
-          <fieldset className="segmented segmented-lang" aria-label={t.language}>
-            <legend className="sr-only">{t.language}</legend>
-            {(["id", "en"] as const).map((l) => (
-              <label key={l}>
-                <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => onLang(l)} />
-                <span lang={l}>{l.toUpperCase()}</span>
-              </label>
-            ))}
-          </fieldset>
-          {children}
-          {user ? (
-            <Link
-              className="btn btn-quiet profile-link"
-              href="/profile"
-              aria-label={`${t.profile.title}: ${user.display_name}`}
-              title={t.profile.title}
-              aria-current={current === "profile" ? "page" : undefined}
-            >
-              <UserRound size={16} aria-hidden="true" />
-              <span className="profile-link-label">{user.display_name}</span>
-            </Link>
-          ) : (
-            <Link
-              className="btn btn-quiet profile-link"
-              href="/login"
-              aria-label={t.account.signIn}
-              title={t.account.signIn}
-              aria-current={current === "auth" ? "page" : undefined}
-              data-pending={status === "loading" || undefined}
-            >
-              <LogIn size={16} aria-hidden="true" />
-              <span className="profile-link-label">{t.account.signIn}</span>
-            </Link>
-          )}
         </div>
-      </div>
-    </header>
+      </nav>
+    </>
   );
 }

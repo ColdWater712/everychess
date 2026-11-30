@@ -11,6 +11,9 @@ const id = {
   navPuzzles: "Puzzle",
   navBlindfold: "Blindfold",
   navMenu: "Menu",
+  navShow: "Tampilkan menu",
+  navHide: "Sembunyikan menu",
+  navClose: "Tutup menu",
   play: {
     nav: "Main",
     title: "Main online",
@@ -453,6 +456,9 @@ const en: Dict = {
   navPuzzles: "Puzzles",
   navBlindfold: "Blindfold",
   navMenu: "Menu",
+  navShow: "Show the menu",
+  navHide: "Hide the menu",
+  navClose: "Close the menu",
   play: {
     nav: "Play",
     title: "Play online",

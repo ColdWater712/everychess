@@ -26,8 +26,8 @@ Informator glyphs (`?!`, `?`, `??`) on solid colour chips mark weak moves in the
 - Segmented controls for level and language are radio groups.
 - Panels: surface-1 with a hairline border, no shadows; the board alone carries a soft shadow.
 - Dialog: native `<dialog>` with light dismiss.
-- Top bar controls (language, import, profile) always sit on the top row, mirrored against the brand: brand left, controls right. They never drop to a row of their own. On phones the links move to a second row under both; when they do not fit, that row scrolls sideways with a fade on the hidden side and the current page scrolled into view.
-- Top navigation: one list of links; inline when the whole row fits, otherwise a popover under a Menu button (measured, no fixed breakpoint). The current page carries `aria-current` and an underline.
+- Top bar: one row everywhere. Menu toggle and brand on the left, language, page actions and account on the right; controls never drop to a row of their own.
+- Navigation lives in a sidebar (icon + label per section, current page marked with an accent edge). Wide screens (1080px and up) show it beside the page; the toggle hides or shows it and the choice is remembered (`ec:sidebar`, restored before first paint). Narrower screens open it as a drawer: a manual popover made modal (rest of the page inert, Escape or a tap outside closes, focus returns to the toggle).
 - Sub-sections (Openings: Repertoire, Opening guide) are a tab row under the top bar; the current tab is underlined in the accent.
 - Card collections are grouped by category, one horizontal row per category (native scrolling with snap, Previous and Next buttons beside the heading), never one long vertical list. Search stays at the top of the page, with its results directly under it.
 - Dashboard: a quick-action column beside three mini-board tiles (puzzle, opening of the day, last game), then chess news and novelties. Account statistics live on the profile page, not the dashboard.
