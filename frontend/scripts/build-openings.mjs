@@ -1,12 +1,12 @@
-// Writes public/data/openings.json from backend/data (the committed source of truth).
+// Writes public/data/openings.json from frontend/data (synced from backend/data).
 // Compact rows: [slug, eco, name, moves (SAN, space separated), parent index or -1, engine score or null]
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const src = join(root, "backend", "data", "openings.json");
-const evalSrc = join(root, "backend", "data", "openings-eval.json");
+const src = join(root, "data", "openings.json");
+const evalSrc = join(root, "data", "openings-eval.json");
 const out = join(root, "public", "data", "openings.json");
 
 const newest = Math.max(statSync(src).mtimeMs, existsSync(evalSrc) ? statSync(evalSrc).mtimeMs : 0);

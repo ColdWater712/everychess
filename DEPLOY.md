@@ -87,7 +87,7 @@ Mode `EC_EMBEDDED_WORKER=true` hanya menyalakan Stockfish saat ada permintaan an
 
 ## 3. Vercel (frontend)
 
-1. Di [vercel.com](https://vercel.com): **Add New → Project → Import** `ColdWater712/everychess`. Framework terdeteksi sebagai Next.js; Root Directory dibiarkan di akar repositori.
+1. Di [vercel.com](https://vercel.com): **Add New → Project → Import** `ColdWater712/everychess`. Framework terdeteksi sebagai Next.js; atur **Root Directory** menjadi **`frontend`**.
 2. **Environment Variables:**
    - `BACKEND_URL` = `https://<domain-api>` (URL Railway atau Render, tanpa garis miring di akhir).
    - `NEXT_PUBLIC_SITE_URL` = `https://everychess.site` (opsional; bawaannya sudah `https://everychess.site`).

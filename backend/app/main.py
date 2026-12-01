@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
+from .progames import seed_pro_games_if_empty
 from .routers import auth, dashboard, explanations, games, news, openings, play, progames, puzzles, studies
 from .worker import run_embedded_worker
 
@@ -16,6 +17,10 @@ from .worker import run_embedded_worker
 async def lifespan(_app: FastAPI):
     stop = asyncio.Event()
     task: asyncio.Task[None] | None = None
+    try:
+        await seed_pro_games_if_empty()
+    except Exception:
+        pass
     if get_settings().embedded_worker:
         task = asyncio.create_task(run_embedded_worker(stop))
     try:

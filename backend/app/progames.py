@@ -245,6 +245,41 @@ async def import_games(paths: list[str], min_elo: int, max_ply: int, batch: int 
     print(f"Done: {added:,} new professional games from {read:,} read")
 
 
+async def seed_pro_games_if_empty() -> int:
+    """Populate pro_games and explorer_moves from bundled seed-games.pgn when the table is empty."""
+    from sqlalchemy import func, select
+
+    from .db import SessionLocal
+    from .models import ProGame
+
+    seed_path = Path(__file__).resolve().parents[1] / "data" / "seed-games.pgn"
+    if not seed_path.exists():
+        return 0
+    async with SessionLocal() as db:
+        existing = await db.scalar(select(func.count()).select_from(ProGame))
+        if (existing or 0) > 0:
+            return 0
+        identify = make_identifier()
+        rows: list[dict[str, Any]] = []
+        pairs: dict[str, list[tuple[int, str]]] = {}
+        with seed_path.open(encoding="utf8", errors="replace") as fh:
+            while True:
+                game = chess.pgn.read_game(fh)
+                if game is None:
+                    break
+                if not is_professional(game.headers, 2300):
+                    continue
+                built = game_row(game, "seed", identify)
+                if not built:
+                    continue
+                row, pos_pairs = built
+                if row["hash"] in pairs:
+                    continue
+                rows.append(row)
+                pairs[row["hash"]] = pos_pairs
+        return await flush(db, rows, pairs, max_ply=30)
+
+
 async def prune(min_games: int) -> None:
     from sqlalchemy import delete
 
