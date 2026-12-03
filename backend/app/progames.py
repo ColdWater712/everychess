@@ -238,39 +238,70 @@ async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int,
     return len(inserted)
 
 
+class _ProGameBuilder(chess.pgn.GameBuilder):
+    """Skips the moves of games that are not professional: most of a broadcast file is filtered on headers alone."""
+
+    def __init__(self, min_elo: int) -> None:
+        super().__init__()
+        self.min_elo = min_elo
+        self.skipped = False
+
+    def end_headers(self):
+        if not is_professional(self.game.headers, self.min_elo):
+            self.skipped = True
+            return chess.pgn.SKIP
+        return None
+
+
+def _read_batch(fh, source: str, min_elo: int, identify, batch: int, seen: set[str]):
+    """Reads games until `batch` are kept or the file ends. Runs in a worker thread, so the API's
+    event loop keeps answering requests while a large file is parsed."""
+    rows: list[dict[str, Any]] = []
+    pairs: dict[str, list[tuple[int, str]]] = {}
+    read = 0
+    while len(rows) < batch:
+        builder = _ProGameBuilder(min_elo)
+        game = chess.pgn.read_game(fh, Visitor=lambda: builder)
+        if game is None:
+            return rows, pairs, read, True
+        read += 1
+        if builder.skipped:
+            continue
+        built = game_row(game, source, identify)
+        if not built:
+            continue
+        row, pr = built
+        if row["hash"] in seen:
+            continue
+        seen.add(row["hash"])
+        rows.append(row)
+        pairs[row["hash"]] = pr
+    return rows, pairs, read, False
+
+
 async def import_games(paths: list[str], min_elo: int, max_ply: int, batch: int = 1000, dispose: bool = True) -> int:
     from .db import SessionLocal, engine
 
     identify = make_identifier()
     read = kept = added = 0
     t0 = time.monotonic()
+    sources = read_pgns(paths)
     async with SessionLocal() as db:
-        for source, fh in read_pgns(paths):
-            rows: list[dict[str, Any]] = []
-            pairs: dict[str, list[tuple[int, str]]] = {}
+        while True:
+            # Opening a source may download (broadcasts): keep that off the event loop too
+            item = await asyncio.to_thread(next, sources, None)
+            if item is None:
+                break
+            source, fh = item
+            seen: set[str] = set()
             with fh:
-                while True:
-                    game = chess.pgn.read_game(fh)
-                    if game is None:
-                        break
-                    read += 1
-                    if not is_professional(game.headers, min_elo):
-                        continue
-                    built = game_row(game, source, identify)
-                    if not built:
-                        continue
-                    row, pr = built
-                    if row["hash"] in pairs:
-                        continue
-                    kept += 1
-                    rows.append(row)
-                    pairs[row["hash"]] = pr
-                    if len(rows) >= batch:
-                        added += await flush(db, rows, pairs, max_ply)
-                        rows, pairs = [], {}
-                        print(f"  {source}: read {read:,}, kept {kept:,}, new {added:,} ({time.monotonic() - t0:.0f}s)", flush=True)
-            added += await flush(db, rows, pairs, max_ply)
-            print(f"{source}: read {read:,}, kept {kept:,}, new {added:,}", flush=True)
+                done = False
+                while not done:
+                    rows, pairs, n, done = await asyncio.to_thread(_read_batch, fh, source, min_elo, identify, batch, seen)
+                    read += n
+                    kept += len(rows)
+                    added += await flush(db, rows, pairs, max_ply)
+                    print(f"  {source}: read {read:,}, kept {kept:,}, new {added:,} ({time.monotonic() - t0:.0f}s)", flush=True)
     if dispose:
         await engine.dispose()
     print(f"Done: {added:,} new professional games from {read:,} read", flush=True)
@@ -334,10 +365,15 @@ async def seed_broadcasts(months: int) -> None:
         async with SessionLocal() as db:
             if await db.get(DataImport, name):
                 continue
-        try:
-            added = await import_games([f"broadcast:{month}"], 2300, 30, dispose=False)
-        except Exception:
-            log.warning("broadcast import %s failed", month, exc_info=True)
+        added = None
+        for attempt in range(3):
+            try:
+                added = await import_games([f"broadcast:{month}"], 2300, 30, dispose=False)
+                break
+            except Exception:
+                log.warning("broadcast import %s failed (attempt %d)", month, attempt + 1, exc_info=True)
+                await asyncio.sleep(60 * (attempt + 1))
+        if added is None:
             return
         async with SessionLocal() as db:
             if not await db.scalar(select(DataImport.name).where(DataImport.name == name)):
