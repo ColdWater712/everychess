@@ -77,3 +77,20 @@ async def test_famous_games(client):
     games = (await client.get("/api/pro-games/famous", params={"lang": "en"})).json()
     opera = next(g for g in games if g["slug"] == "opera-game")
     assert opera["name"] == "The Opera Game" and "17. Rd8#" in opera["pgn"]
+
+
+def test_fast_games_are_skipped():
+    assert not is_professional(headers(Event="World Blitz Championship"), 2300)
+    assert not is_professional(headers(Event="Champions Armageddon"), 2300)
+    assert not is_professional(headers(TimeControl="3 minutes + 2 seconds bullet"), 2300)
+    assert is_professional(headers(Event="Grand Swiss", TimeControl="100 minutes + 30 seconds per move"), 2300)
+
+
+def test_recent_months_are_complete_and_oldest_first():
+    from datetime import date
+
+    from app.progames import recent_months
+
+    assert recent_months(3, date(2026, 12, 3)) == ["2026-09", "2026-10", "2026-11"]
+    assert recent_months(2, date(2027, 1, 31)) == ["2026-11", "2026-12"]
+    assert recent_months(0, date(2027, 1, 31)) == []

@@ -27,6 +27,7 @@ import type { Dict, Lang } from "@/lib/i18n";
 import { loadRepertoire, search as searchOpenings, type Repertoire } from "@/lib/openings";
 import { usePrefs } from "@/lib/prefs";
 import { useUser } from "@/lib/user";
+import { Avatar } from "./Avatar";
 
 export type Section = "play" | "analysis" | "study" | "openings" | "games" | "puzzles" | "blindfold" | "profile" | "dashboard" | "auth" | "settings";
 
@@ -324,7 +325,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
                 title={t.profile.title}
                 aria-current={current === "profile" ? "page" : undefined}
               >
-                <UserRound size={16} aria-hidden="true" />
+                <Avatar name={user.display_name} url={user.avatar_url} size={22} />
                 <span className="profile-link-label">{user.display_name}</span>
               </Link>
             ) : (
@@ -465,7 +466,7 @@ export function Topbar({ t, current, lang, onLang, skipTo, skipLabel, children }
             </li>
             <li>
               <Link href={user ? "/profile" : "/login"} aria-current={current === "profile" ? "page" : undefined} onClick={() => closeDrawer(false)}>
-                <UserRound size={16} strokeWidth={1.75} aria-hidden="true" />
+                {user ? <Avatar name={user.display_name} url={user.avatar_url} size={20} /> : <UserRound size={16} strokeWidth={1.75} aria-hidden="true" />}
                 <span>{user ? user.display_name : t.account.signIn}</span>
               </Link>
             </li>

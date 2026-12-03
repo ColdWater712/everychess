@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # Run the Stockfish analysis worker inside the API process (wakes on demand, zero idle DB queries).
     # Useful for single-container free tiers (e.g. Render Free + Neon Free auto-suspend).
     embedded_worker: bool = False
+    # Import the last N complete months of Lichess broadcasts (OTB, CC BY-SA) once, in the
+    # background, so latest games and novelties are filled. 0 turns it off.
+    broadcast_months: int = 6
 
     @field_validator("database_url")
     @classmethod

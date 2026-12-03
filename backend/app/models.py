@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,6 +30,14 @@ class User(Base):
     chesscom_username: Mapped[str | None] = mapped_column(String(40))
     puzzle_rating: Mapped[int] = mapped_column(Integer, default=1500, server_default="1500")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    # Profile photo, already cropped and resized in the browser. Loaded only when served.
+    avatar: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    avatar_type: Mapped[str | None] = mapped_column(String(16))
+    avatar_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def avatar_url(self) -> str | None:
+        return f"/api/users/{self.id}/avatar?v={int(self.avatar_at.timestamp())}" if self.avatar_at else None
 
     games: Mapped[list["UserGame"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
@@ -329,3 +337,13 @@ class StudyChapter(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
 
     study: Mapped[Study] = relationship(back_populates="chapters")
+
+
+class DataImport(Base):
+    """A bulk import that has finished, so the API does not repeat it on the next start."""
+
+    __tablename__ = "data_imports"
+
+    name: Mapped[str] = mapped_column(String(60), primary_key=True)
+    games: Mapped[int] = mapped_column(Integer, default=0)
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())

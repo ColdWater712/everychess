@@ -289,6 +289,11 @@ function Landing({ t, lang }: { t: Dict; lang: "id" | "en" }) {
       <CardRow id="recent" title={g.recent} t={t}>
         {body(recent, false, g.noRecent)}
       </CardRow>
+      <p className="verdict-note games-credit">
+        <a href="https://database.lichess.org/#broadcasts" target="_blank" rel="noopener noreferrer">
+          {g.credit}
+        </a>
+      </p>
     </>
   );
 }

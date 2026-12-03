@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Stockfish is copied in from node_modules at install time
+    "public/stockfish/**",
   ]),
 ]);
 

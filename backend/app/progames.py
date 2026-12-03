@@ -2,12 +2,18 @@
 
     python -m app.progames import twic1672g.zip twic1671g.zip     # .pgn or .zip files
     python -m app.progames import games/ --min-elo 2400           # every .pgn/.zip in a folder
+    python -m app.progames broadcast 2026-09 2026-10 2026-11       # Lichess broadcasts (OTB), streamed
     python -m app.progames prune --min-games 3                    # drop rare explorer positions
 
 A game is kept only when it is over the board (no online sites or events), finished, from
 the standard starting position, and both players are rated at least --min-elo or both
 hold a title (GM, IM, WGM, WIM). The explorer counts results for every move up to
 --max-ply. Importing the same game twice is harmless: games are keyed by a hash.
+
+Lichess broadcasts (database.lichess.org/#broadcasts) are official over-the-board events
+relayed on Lichess, released under CC BY-SA 4.0: the site credits them on the games page.
+With EC_BROADCAST_MONTHS > 0 the API imports the last N complete months in the background
+once, so a fresh database gets real recent games and novelties.
 
 Licences are the importer's responsibility. TWIC (theweekinchess.com), for example, is free
 for personal use only; publishing it on a public site needs its editor's permission.
@@ -19,9 +25,11 @@ import hashlib
 import io
 import re
 import time
+import logging
 import zipfile
 from collections import Counter
 from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +43,13 @@ ONLINE = re.compile(
 )
 # TWIC marks online sites with an upper-case INT ("chess.com INT"); "Int." alone is an over-the-board open
 ONLINE_SITE = re.compile(r"\bINT\b")
+# Fast games are not where opening novelties are made
+FAST = re.compile(r"\b(blitz|bullet|armageddon)\b", re.IGNORECASE)
 TITLES = {"GM", "IM", "WGM", "WIM"}
+BROADCAST_URL = "https://database.lichess.org/broadcast/lichess_db_broadcast_{month}.pgn.zst"
+MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 RESULTS = {"1-0", "0-1", "1/2-1/2"}
+log = logging.getLogger("everychess.progames")
 
 
 def signed(h: int) -> int:
@@ -61,14 +74,31 @@ def is_professional(h: chess.pgn.Headers, min_elo: int) -> bool:
         return False
     if ONLINE.search(f"{h.get('Event', '')} | {h.get('Site', '')}") or ONLINE_SITE.search(h.get("Site", "")):
         return False
+    if FAST.search(h.get("Event", "")) or FAST.search(h.get("TimeControl", "")):
+        return False
     we, be = _int(h.get("WhiteElo")), _int(h.get("BlackElo"))
     if we and be and min(we, be) >= min_elo:
         return True
     return h.get("WhiteTitle") in TITLES and h.get("BlackTitle") in TITLES
 
 
+def open_broadcast(month: str) -> io.TextIOBase:
+    """Streams one month of Lichess broadcasts, decompressing on the fly (nothing is written to disk)."""
+    import urllib.request
+
+    import zstandard
+
+    req = urllib.request.Request(BROADCAST_URL.format(month=month), headers={"User-Agent": "EveryChess importer"})
+    resp = urllib.request.urlopen(req, timeout=60)
+    reader = zstandard.ZstdDecompressor().stream_reader(resp, closefd=True)
+    return io.TextIOWrapper(reader, encoding="utf8", errors="replace")
+
+
 def read_pgns(paths: list[str]) -> Iterator[tuple[str, io.TextIOBase]]:
     for p in paths:
+        if p.startswith("broadcast:"):
+            yield f"broadcast-{p.split(':', 1)[1]}", open_broadcast(p.split(":", 1)[1])
+            continue
         path = Path(p)
         files = sorted(path.rglob("*")) if path.is_dir() else [path]
         for f in files:
@@ -208,7 +238,7 @@ async def flush(db, rows: list[dict[str, Any]], pairs: dict[str, list[tuple[int,
     return len(inserted)
 
 
-async def import_games(paths: list[str], min_elo: int, max_ply: int, batch: int = 1000) -> None:
+async def import_games(paths: list[str], min_elo: int, max_ply: int, batch: int = 1000, dispose: bool = True) -> int:
     from .db import SessionLocal, engine
 
     identify = make_identifier()
@@ -241,8 +271,10 @@ async def import_games(paths: list[str], min_elo: int, max_ply: int, batch: int 
                         print(f"  {source}: read {read:,}, kept {kept:,}, new {added:,} ({time.monotonic() - t0:.0f}s)", flush=True)
             added += await flush(db, rows, pairs, max_ply)
             print(f"{source}: read {read:,}, kept {kept:,}, new {added:,}", flush=True)
-    await engine.dispose()
-    print(f"Done: {added:,} new professional games from {read:,} read")
+    if dispose:
+        await engine.dispose()
+    print(f"Done: {added:,} new professional games from {read:,} read", flush=True)
+    return added
 
 
 async def seed_pro_games_if_empty() -> int:
@@ -280,6 +312,40 @@ async def seed_pro_games_if_empty() -> int:
         return await flush(db, rows, pairs, max_ply=30)
 
 
+def recent_months(n: int, today: date | None = None) -> list[str]:
+    """The last `n` complete months, oldest first (so novelties are judged in order)."""
+    d = (today or datetime.now(UTC).date()).replace(day=1)
+    out = []
+    for _ in range(n):
+        d = (d - timedelta(days=1)).replace(day=1)
+        out.append(d.strftime("%Y-%m"))
+    return out[::-1]
+
+
+async def seed_broadcasts(months: int) -> None:
+    """Imports the last `months` months of Lichess broadcasts once each, recorded in data_imports."""
+    from sqlalchemy import select
+
+    from .db import SessionLocal
+    from .models import DataImport
+
+    for month in recent_months(months):
+        name = f"broadcast-{month}"
+        async with SessionLocal() as db:
+            if await db.get(DataImport, name):
+                continue
+        try:
+            added = await import_games([f"broadcast:{month}"], 2300, 30, dispose=False)
+        except Exception:
+            log.warning("broadcast import %s failed", month, exc_info=True)
+            return
+        async with SessionLocal() as db:
+            if not await db.scalar(select(DataImport.name).where(DataImport.name == name)):
+                db.add(DataImport(name=name, games=added))
+                await db.commit()
+        log.info("broadcast %s: %s new games", month, added)
+
+
 async def prune(min_games: int) -> None:
     from sqlalchemy import delete
 
@@ -300,11 +366,20 @@ def main() -> None:
     i.add_argument("paths", nargs="+")
     i.add_argument("--min-elo", type=int, default=2300)
     i.add_argument("--max-ply", type=int, default=30)
+    b = sub.add_parser("broadcast", help="import months of Lichess broadcasts, e.g. 2026-11")
+    b.add_argument("months", nargs="+")
+    b.add_argument("--min-elo", type=int, default=2300)
+    b.add_argument("--max-ply", type=int, default=30)
     p = sub.add_parser("prune")
     p.add_argument("--min-games", type=int, default=2)
     a = ap.parse_args()
     if a.cmd == "import":
         asyncio.run(import_games(a.paths, a.min_elo, a.max_ply))
+    elif a.cmd == "broadcast":
+        bad = [m for m in a.months if not MONTH.match(m)]
+        if bad:
+            ap.error(f"months look like 2026-11, not {', '.join(bad)}")
+        asyncio.run(import_games([f"broadcast:{m}" for m in sorted(a.months)], a.min_elo, a.max_ply))
     else:
         asyncio.run(prune(a.min_games))
 

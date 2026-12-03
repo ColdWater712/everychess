@@ -10,7 +10,7 @@ Baca berkas ini dulu, lalu [docs/DOKUMENTASI.md](docs/DOKUMENTASI.md) untuk deta
 - **Live:** https://everychess.site (frontend di Vercel). Repo: https://github.com/ColdWater712/everychess (branch `main`).
 - **Backend:** FastAPI di Render, satu container dengan worker tertanam (`EC_EMBEDDED_WORKER=true`). Lihat bagian Render di [DEPLOY.md](DEPLOY.md), dan tanyakan ke pemilik bila ragu host mana yang dipakai.
 - **Database:** PostgreSQL di Neon (paket gratis 1 GB).
-- **Stack:** Next.js 16.4 (App Router, `cacheComponents`), React 19, TypeScript, CSS biasa di `src/app/globals.css`, chess.js, Stockfish 19 WASM di browser. Backend: Python 3.12, FastAPI, SQLAlchemy async, Alembic, python-chess, Stockfish 17.1.
+- **Stack:** Next.js 16.4 (App Router, `cacheComponents`), React 19, TypeScript, CSS biasa di `frontend/src/app/globals.css`, chess.js, Stockfish 19 WASM di browser. Backend: Python 3.12, FastAPI, SQLAlchemy async, Alembic, python-chess, Stockfish 17.1.
 - Frontend memanggil backend lewat rewrite `/api/*` ke `BACKEND_URL`, sehingga cookie sesi tetap first-party.
 
 ## Aturan kerja (wajib)
@@ -44,10 +44,11 @@ Baca berkas ini dulu, lalu [docs/DOKUMENTASI.md](docs/DOKUMENTASI.md) untuk deta
 
 ## Berkas penting
 
-- `src/components/`:
+- Frontend ada di folder `frontend/` (Root Directory di Vercel), backend di `backend/`.
+- `frontend/src/components/`:
   - Satu komponen per layar: `Dashboard`, `Analysis`, `Openings`, `OpeningGuide`, `ProGames`, `Puzzles`, `Blindfold`, `Play`, `VsCoach`, `StudyHub`, `StudyDetail`, `Profile`, `Settings`, `AuthPage`.
   - Komponen bersama: `Board`, `MiniBoard`, `GameEnd`, `Topbar` (header, sidebar, dan navigasi ponsel), `CoachPanel`, dan `CoachPicker`.
-- `src/lib/`:
+- `frontend/src/lib/`:
   - `engine.ts` (Stockfish worker), `tree.ts`, `review.ts`, `openings.ts`.
   - `coaches.ts` (7 coach dan pemilihan langkah per gaya), `prefs.ts` dan `prefsBoot.ts` (pengaturan di browser), `settings.ts` (bahasa dan level), `user.ts` (sesi bersama).
   - `api.ts` dan `i18n.ts` (semua teks id/en).
@@ -63,11 +64,11 @@ Baca berkas ini dulu, lalu [docs/DOKUMENTASI.md](docs/DOKUMENTASI.md) untuk deta
 ```bash
 # Lokal: database, API, worker (Docker Desktop harus jalan)
 docker compose up -d --build
-npm run dev -- --port 3100          # port 3000 dipakai aplikasi lain di mesin ini
+npm --prefix frontend run dev -- --port 3100   # port 3000 dipakai aplikasi lain di mesin ini
 
 # Pemeriksaan
 cd backend && .venv/Scripts/python -m pytest -q   # tes backend
-npm run typecheck && npm run lint && npm run build
+cd frontend && npm run typecheck && npm run lint && npm run build
 
 # Data (dijalankan terhadap database di EC_DATABASE_URL)
 python -m app.puzzles import
@@ -77,6 +78,8 @@ python -m app.openings explain --guide --limit 400                  # panduan AI
 ```
 
 ## Jebakan yang sudah ditemui
+
+- `backend/.env` berisi kredensial **produksi** (Neon, kunci AI, cookie secure). Untuk tes dan skrip lokal, set `EC_DATABASE_URL` ke database Docker dan `EC_COOKIE_SECURE=false EC_GEMINI_API_KEY= EC_ANTHROPIC_API_KEY=`.
 
 - `npm run build` menimpa `.next` milik server dev yang sedang jalan. Restart server dev setelah build.
 - Untuk menguji dua pemain di satu browser, buka `localhost:3100` dan `127.0.0.1:3100`. Cookie keduanya terpisah, dan `allowedDevOrigins` sudah mengizinkan `127.0.0.1`.
@@ -90,6 +93,6 @@ python -m app.openings explain --guide --limit 400                  # panduan AI
 - **Situs live sudah dicek untuk pengunjung yang belum masuk:** semua halaman, Stockfish di browser, berita, opening, puzzle, dan main lawan coach berjalan.
 - **Belum diuji di produksi** karena butuh akun dan izin pemilik: daftar dan masuk, simpan partai, analisis server, penjelasan AI per langkah, rating puzzle, Study pribadi, dan main online.
 - **Kunci AI sudah terpasang di server,** tetapi batch penjelasan dan panduan opening belum dijalankan, jadi semua penjelasan masih templat.
-- **Database partai profesional di produksi kosong.** Novelty, partai terbaru, panel "Partai master", dan data partai di panduan opening masih kosong.
+- **Database partai profesional** diisi otomatis saat API mulai: 14 partai seed (`backend/data/seed-games.pgn`), lalu siaran OTB Lichess (CC BY-SA 4.0) untuk `EC_BROADCAST_MONTHS` bulan terakhir (bawaan 6, sekali per bulan, dicatat di tabel `data_imports`). Manual: `python -m app.progames broadcast 2026-11`.
 - **Perbaikan kecil yang tertunda:** judul tab Home masih "Analisis catur dengan Stockfish", `/favicon.ico` 404 (ikon SVG sudah ada), dan belum ada `og:image`.
 - Daftar lengkap pekerjaan yang belum selesai ada di bagian 13 [docs/DOKUMENTASI.md](docs/DOKUMENTASI.md).

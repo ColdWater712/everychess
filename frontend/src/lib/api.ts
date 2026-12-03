@@ -12,6 +12,8 @@ export type User = {
   lichess_username: string | null;
   chesscom_username: string | null;
   puzzle_rating: number;
+  avatar_url: string | null;
+  created_at: string | null;
 };
 
 export type Dashboard = {
@@ -24,6 +26,11 @@ export type Dashboard = {
   puzzles: { rating: number; best: number; attempts: number; solved: number; last_30_days: number; history: { at: string; rating: number }[] };
   explanations_today: number;
   explanation_quota: number;
+  results: { win: number; draw: number; loss: number };
+  accuracy_history: { at: string; accuracy: number }[];
+  activity: { day: string; count: number }[];
+  openings: { name: string; eco: string | null; slug: string | null; games: number; score: number | null }[];
+  online: { category: string; rating: number; games: number; win: number; draw: number; loss: number }[];
 };
 
 export type PlayOptions = { time_controls: [number, number][]; ranges: (number | null)[]; ratings: Record<string, number>; active_game: string | null };
@@ -179,6 +186,9 @@ export const api = {
   updateMe: (b: Partial<Pick<User, "display_name" | "level" | "lang" | "lichess_username" | "chesscom_username">>) =>
     call<User>("PATCH", "/api/auth/me", b),
   deleteMe: () => call<void>("DELETE", "/api/auth/me"),
+  /** `data` is the base64 of a PNG, JPEG or WebP already cropped to a small square */
+  setAvatar: (data: string) => call<User>("PUT", "/api/auth/me/avatar", { data }),
+  removeAvatar: () => call<User>("DELETE", "/api/auth/me/avatar"),
   games: () => call<SavedGame[]>("GET", "/api/games"),
   game: (id: string) => call<SavedGameDetail>("GET", `/api/games/${id}`),
   saveGame: (b: { pgn: string; title?: string; source: string }) => call<SavedGameDetail>("POST", "/api/games", b),

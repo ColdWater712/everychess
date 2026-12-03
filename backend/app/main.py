@@ -8,8 +8,8 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .progames import seed_pro_games_if_empty
-from .routers import auth, dashboard, explanations, games, news, openings, play, progames, puzzles, studies
+from .progames import seed_broadcasts, seed_pro_games_if_empty
+from .routers import auth, avatars, dashboard, explanations, games, news, openings, play, progames, puzzles, studies
 from .worker import run_embedded_worker
 
 
@@ -23,9 +23,14 @@ async def lifespan(_app: FastAPI):
         pass
     if get_settings().embedded_worker:
         task = asyncio.create_task(run_embedded_worker(stop))
+    seeding: asyncio.Task[None] | None = None
+    if get_settings().broadcast_months > 0:
+        seeding = asyncio.create_task(seed_broadcasts(get_settings().broadcast_months))
     try:
         yield
     finally:
+        if seeding is not None and not seeding.done():
+            seeding.cancel()
         if task is not None:
             stop.set()
             try:
@@ -67,6 +72,7 @@ async def json_only_writes(request: Request, call_next):
 
 
 app.include_router(auth.router)
+app.include_router(avatars.router)
 app.include_router(games.router)
 app.include_router(explanations.router)
 app.include_router(openings.router)

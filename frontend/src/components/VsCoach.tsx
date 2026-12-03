@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
 import { GameEnd } from "./GameEnd";
 import { CoachAvatar, CoachPicker, CoachSelect } from "./CoachPicker";
-import { chooseMove, coachById, coachTip, reasonText, say, type CoachId } from "@/lib/coaches";
+import { chooseMove, coachById, coachTip, playMove, PLAY_LEVELS, reasonText, say, type CoachId } from "@/lib/coaches";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import type { Dict, Lang } from "@/lib/i18n";
 import { continuations, loadRepertoire, type Repertoire } from "@/lib/openings";
@@ -15,14 +15,7 @@ import { usePrefs } from "@/lib/prefs";
 import { reviewMove, type Classification, type PositionEval } from "@/lib/review";
 import { uciToSan } from "@/lib/tree";
 
-/** Strength: search depth, and how much worse than the best a move may be (cp) on top of the coach's own margin. */
-const STRENGTHS = [
-  { id: "1000", label: "~1000", depth: 3, extra: 160 },
-  { id: "1400", label: "~1400", depth: 6, extra: 90 },
-  { id: "1800", label: "~1800", depth: 9, extra: 50 },
-  { id: "2200", label: "~2200", depth: 12, extra: 20 },
-  { id: "full", label: "", depth: 16, extra: 0 },
-];
+const STRENGTHS = PLAY_LEVELS;
 
 type Side = "white" | "black";
 type Line = { who: "coach" | "you"; text: string };
@@ -82,7 +75,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
     if (c.isGameOver()) return;
     setThinking(true);
     engine.current ??= new Engine();
-    const u = await engine.current.analyse(c.fen(), { multipv: 5, depth: st.depth });
+    const u = await engine.current.analyse(c.fen(), { multipv: st.multipv, depth: st.depth });
     if (id !== gameId.current) return;
     const white = c.turn() === "w";
     const cands = u.lines
@@ -96,7 +89,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
       rep.current && (coach.id === "opening" || coach.id === "theory") && sanLine.length < 24
         ? new Set(continuations(rep.current, sanLine).map((x) => x.move))
         : undefined;
-    const pick = chooseMove(c.fen(), cands, coach, st.extra, book) ?? (u.bestmove ? { uci: u.bestmove, reason: null } : null);
+    const pick = playMove(c.fen(), cands, coach, st, book) ?? (u.bestmove ? { uci: u.bestmove, reason: null } : null);
     if (!pick) return;
     const san = uciToSan(c.fen(), pick.uci);
     const next = [...moves, pick.uci];

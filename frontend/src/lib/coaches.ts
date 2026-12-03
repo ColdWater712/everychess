@@ -220,9 +220,33 @@ export function features(c: Chess, m: Move, book?: Set<string>): Record<Feature,
 
 export type Candidate = { uci: string; score: number }; // score in cp for the side to move (mate as ±100000)
 
+function styleBonus(c: Chess, m: Move, coach: Coach, book?: Set<string>): { bonus: number; top: Feature | null } {
+  const f = features(c, m, book);
+  let bonus = 0;
+  let top: Feature | null = null;
+  let topVal = 0;
+  for (const [k, w] of Object.entries(coach.weights) as [Feature, number][]) {
+    const v = (f[k] ?? 0) * w;
+    bonus += v;
+    if (v > topVal) {
+      topVal = v;
+      top = k;
+    }
+  }
+  return { bonus, top };
+}
+
+function toMove(fen: string, uci: string): Move | null {
+  try {
+    return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Picks a move for this coach: only moves within `margin` (widened for weaker play) of the best
- * are considered, then the style bonus decides.
+ * Picks a move for this coach at full strength: only moves within `margin` (widened by
+ * `extraMargin`) of the best are considered, then the style bonus decides.
  */
 export function chooseMove(fen: string, candidates: Candidate[], coach: Coach, extraMargin = 0, book?: Set<string>): { uci: string; reason: Feature | null } | null {
   if (!candidates.length) return null;
@@ -232,28 +256,86 @@ export function chooseMove(fen: string, candidates: Candidate[], coach: Coach, e
   let pick: { uci: string; value: number; reason: Feature | null } | null = null;
   for (const cand of candidates) {
     if (best - cand.score > coach.margin + extraMargin) continue;
-    let m: Move;
-    try {
-      m = new Chess(fen).move({ from: cand.uci.slice(0, 2), to: cand.uci.slice(2, 4), promotion: cand.uci[4] });
-    } catch {
-      continue;
-    }
-    const f = features(c, m, book);
-    let bonus = 0;
-    let top: Feature | null = null;
-    let topVal = 0;
-    for (const [k, w] of Object.entries(coach.weights) as [Feature, number][]) {
-      const v = (f[k] ?? 0) * w;
-      bonus += v;
-      if (v > topVal) {
-        topVal = v;
-        top = k;
-      }
-    }
+    const m = toMove(fen, cand.uci);
+    if (!m) continue;
+    const { bonus, top } = styleBonus(c, m, coach, book);
     const value = cand.score + bonus;
     if (!pick || value > pick.value) pick = { uci: cand.uci, value, reason: top };
   }
   return pick ? { uci: pick.uci, reason: pick.reason } : { uci: candidates[0].uci, reason: null };
+}
+
+/**
+ * How strongly the coach plays. Weaker levels search less deeply, sample among more moves
+ * (softmax over the evaluation with `temperature` in cp), accept bigger losses, and now and then
+ * blunder or miss a mate, so a ~1000 coach really plays like a ~1000 player.
+ */
+export type PlayLevel = {
+  id: string;
+  label: string;
+  depth: number;
+  multipv: number;
+  /** 0 = always the best move for the coach's style */
+  temperature: number;
+  /** Largest loss (cp) a normal move may have */
+  maxLoss: number;
+  /** Chance per move of a careless move, losing up to `blunderLoss` cp */
+  blunder: number;
+  blunderLoss: number;
+  /** Chance of not seeing a forced mate */
+  missMate: number;
+};
+
+export const PLAY_LEVELS: PlayLevel[] = [
+  { id: "1000", label: "~1000", depth: 4, multipv: 8, temperature: 110, maxLoss: 350, blunder: 0.18, blunderLoss: 900, missMate: 0.4 },
+  { id: "1400", label: "~1400", depth: 6, multipv: 7, temperature: 60, maxLoss: 220, blunder: 0.09, blunderLoss: 500, missMate: 0.2 },
+  { id: "1800", label: "~1800", depth: 9, multipv: 6, temperature: 30, maxLoss: 120, blunder: 0.03, blunderLoss: 300, missMate: 0.05 },
+  { id: "2200", label: "~2200", depth: 12, multipv: 5, temperature: 12, maxLoss: 60, blunder: 0, blunderLoss: 0, missMate: 0 },
+  { id: "full", label: "", depth: 16, multipv: 5, temperature: 0, maxLoss: 0, blunder: 0, blunderLoss: 0, missMate: 0 },
+];
+
+const CLAMP = 2000;
+
+export function playMove(
+  fen: string,
+  candidates: Candidate[],
+  coach: Coach,
+  level: PlayLevel,
+  book?: Set<string>,
+  rand: () => number = Math.random,
+): { uci: string; reason: Feature | null } | null {
+  if (!candidates.length) return null;
+  if (level.temperature <= 0) return chooseMove(fen, candidates, coach, 0, book);
+  const c = new Chess(fen);
+  const best = Math.max(...candidates.map((x) => x.score));
+  if (best >= 90000 && rand() >= level.missMate) return { uci: candidates.find((x) => x.score === best)!.uci, reason: null };
+  const clamp = (v: number) => Math.max(-CLAMP, Math.min(CLAMP, v));
+  // A missed mate still plays a decent move, just not the mating one
+  const pool = candidates.filter((x) => !(best >= 90000 && x.score >= 90000) || candidates.every((y) => y.score >= 90000));
+  const top = Math.max(...pool.map((x) => clamp(x.score)));
+  const moves = pool
+    .map((x) => ({ ...x, loss: top - clamp(x.score), m: toMove(fen, x.uci) }))
+    .filter((x): x is typeof x & { m: Move } => x.m !== null);
+  if (!moves.length) return { uci: candidates[0].uci, reason: null };
+
+  if (level.blunder > 0 && rand() < level.blunder) {
+    const careless = moves.filter((x) => x.loss > 0 && x.loss <= level.blunderLoss);
+    if (careless.length) return { uci: careless[Math.floor(rand() * careless.length)].uci, reason: null };
+  }
+
+  const ok = moves.filter((x) => x.loss <= level.maxLoss);
+  const scored = (ok.length ? ok : moves).map((x) => {
+    const { bonus, top: reason } = styleBonus(c, x.m, coach, book);
+    return { uci: x.uci, value: clamp(x.score) + bonus, reason };
+  });
+  const hi = Math.max(...scored.map((x) => x.value));
+  const weights = scored.map((x) => Math.exp((x.value - hi) / level.temperature));
+  let r = rand() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < scored.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return { uci: scored[i].uci, reason: scored[i].reason };
+  }
+  return { uci: scored[0].uci, reason: scored[0].reason };
 }
 
 const REASONS: Record<Feature, Text> = {
