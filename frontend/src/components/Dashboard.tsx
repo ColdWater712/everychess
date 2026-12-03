@@ -1,9 +1,10 @@
 "use client";
 
 import { Chess } from "chess.js";
-import { BookOpen, Database, EyeOff, LoaderCircle, LogIn, Puzzle, Swords, SquarePlus, UserPlus } from "lucide-react";
+import { LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { HomeStart, HomeTrain } from "./HomeStart";
 import { MiniBoard } from "./MiniBoard";
 import { useOpenGame } from "./ProGames";
 import { Topbar } from "./Topbar";
@@ -189,27 +190,7 @@ export function Dashboard() {
         </header>
 
         <div className="home-top">
-          <nav className="home-actions" aria-label={h.start}>
-            <h2 className="tile-title">{h.start}</h2>
-            <Link className="btn btn-primary home-main" href="/play">
-              <Swords size={18} aria-hidden="true" /> {h.play}
-            </Link>
-            <Link className="home-action" href="/analysis">
-              <SquarePlus size={18} aria-hidden="true" /> {h.analyse}
-            </Link>
-            <Link className="home-action" href="/puzzles">
-              <Puzzle size={18} aria-hidden="true" /> {t.navPuzzles}
-            </Link>
-            <Link className="home-action" href="/blindfold">
-              <EyeOff size={18} aria-hidden="true" /> {h.blindfold}
-            </Link>
-            <Link className="home-action" href="/openings">
-              <BookOpen size={18} aria-hidden="true" /> {h.repertoire}
-            </Link>
-            <Link className="home-action" href="/games">
-              <Database size={18} aria-hidden="true" /> {h.database}
-            </Link>
-          </nav>
+          <HomeStart t={t} lang={settings.lang} ratings={ratings} />
 
           <div className="home-tiles">
             <Tile
@@ -341,6 +322,8 @@ export function Dashboard() {
             )}
           </section>
 
+          <div className="home-side">
+          <HomeTrain t={t} puzzleRating={user?.puzzle_rating ?? null} />
           <section className="panel" aria-labelledby="home-novelties">
             <div className="row-head">
               <h2 id="home-novelties" className="panel-title">
@@ -374,6 +357,7 @@ export function Dashboard() {
               </ul>
             )}
           </section>
+          </div>
         </div>
       </main>
     </>
