@@ -35,7 +35,7 @@ export type Dashboard = {
 
 export type PlayOptions = { time_controls: [number, number][]; ranges: (number | null)[]; ratings: Record<string, number>; active_game: string | null };
 export type SeekState = { status: "waiting" | "matched" | "cancelled"; seek_id: string | null; game_id: string | null; waited_seconds: number };
-export type OnlinePlayer = { id: string; name: string; rating: number; delta: number | null };
+export type OnlinePlayer = { id: string; name: string; rating: number; delta: number | null; avatar_url?: string | null };
 export type OnlineGame = {
   id: string;
   white: OnlinePlayer;

@@ -4,6 +4,7 @@ import { Crown, Flag, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CoachAvatar } from "./CoachPicker";
+import type { Mood } from "./CoachFace";
 import type { CoachId } from "@/lib/coaches";
 import type { Dict } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
@@ -91,7 +92,7 @@ type Props = {
   title: string;
   reason: string | null;
   rating?: { label: string; value: number; delta: number | null } | null;
-  coach?: { id: CoachId; text: string } | null;
+  coach?: { id: CoachId; text: string; mood?: Mood } | null;
   stats?: EndStat[];
   actions: ReactNode;
   /** Where the result card goes: beside the board, so the arranged board stays in view */
@@ -157,7 +158,7 @@ export function GameEnd({ fen, orientation, result, checkmate, title, reason, ra
         )}
         {coach && (
           <div className="coach-bubble end-coach">
-            <CoachAvatar id={coach.id} size={40} />
+            <CoachAvatar id={coach.id} size={40} mood={coach.mood} />
             <p className="coach-bubble-text">{coach.text}</p>
           </div>
         )}

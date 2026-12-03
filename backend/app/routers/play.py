@@ -70,6 +70,7 @@ class PlayerOut(BaseModel):
     name: str
     rating: int
     delta: int | None
+    avatar_url: str | None = None
 
 
 class GameOut(BaseModel):
@@ -112,14 +113,16 @@ async def my_rating(db, user_id: uuid.UUID, cat: str) -> int:
 
 
 async def game_out(db, g: OnlineGame, user_id: uuid.UUID | None) -> GameOut:
-    names = dict((await db.execute(select(User.id, User.display_name).where(User.id.in_([g.white_id, g.black_id])))).all())
+    rows = (await db.execute(select(User.id, User.display_name, User.avatar_at).where(User.id.in_([g.white_id, g.black_id])))).all()
+    names = {r.id: r.display_name for r in rows}
+    photos = {r.id: f"/api/users/{r.id}/avatar?v={int(r.avatar_at.timestamp())}" for r in rows if r.avatar_at}
     at = now()
     board = board_of(g.moves)
     you = "white" if user_id == g.white_id else "black" if user_id == g.black_id else None
     return GameOut(
         id=str(g.id),
-        white=PlayerOut(id=str(g.white_id), name=names.get(g.white_id, "?"), rating=g.white_rating, delta=g.white_delta),
-        black=PlayerOut(id=str(g.black_id), name=names.get(g.black_id, "?"), rating=g.black_rating, delta=g.black_delta),
+        white=PlayerOut(id=str(g.white_id), name=names.get(g.white_id, "?"), rating=g.white_rating, delta=g.white_delta, avatar_url=photos.get(g.white_id)),
+        black=PlayerOut(id=str(g.black_id), name=names.get(g.black_id, "?"), rating=g.black_rating, delta=g.black_delta, avatar_url=photos.get(g.black_id)),
         you=you,
         base_seconds=g.base_seconds,
         increment=g.increment,

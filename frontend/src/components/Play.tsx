@@ -14,6 +14,7 @@ import { ApiError, api, type OnlineGame, type PlayOptions } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
 import { useSharedSettings } from "@/lib/settings";
 import { useUser } from "@/lib/user";
+import { PlayerPhoto } from "./Avatar";
 
 const tcLabel = (base: number, inc: number) => `${base}+${inc}`;
 const categoryOf = (base: number, inc: number) => {
@@ -207,9 +208,10 @@ function Lobby({ t, initialTc }: { t: Dict; initialTc: string | null }) {
 
 // ---------- the game ----------
 
-function PlayerRow({ name, rating, delta, ms, active, low, you, t }: { name: string; rating: number; delta: number | null; ms: number; active: boolean; low: boolean; you: boolean; t: Dict }) {
+function PlayerRow({ name, photo, rating, delta, ms, active, low, you, t }: { name: string; photo?: string | null; rating: number; delta: number | null; ms: number; active: boolean; low: boolean; you: boolean; t: Dict }) {
   return (
     <div className="play-player">
+      <PlayerPhoto name={name} url={photo} label={name} />
       <span className="player-name">{you ? `${name} (${t.play.you})` : name}</span>
       <span className="player-rating">{rating}</span>
       {delta !== null && (
@@ -389,7 +391,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
     <div className="workspace play-game">
       <div className="stage stage-solo">
         <div className="board-col">
-          <PlayerRow name={game[top].name} rating={game[top].rating} delta={game[top].delta} ms={clock(top)} active={game.running && game.turn === top} low={clock(top) < 10000} you={false} t={t} />
+          <PlayerRow name={game[top].name} photo={game[top].avatar_url} rating={game[top].rating} delta={game[top].delta} ms={clock(top)} active={game.running && game.turn === top} low={clock(top) < 10000} you={false} t={t} />
           <div className="end-host">
             <Board
               fen={chess.fen()}
@@ -438,6 +440,7 @@ function LiveGame({ id, t }: { id: string; t: Dict }) {
           </div>
           <PlayerRow
             name={game[orientation].name}
+            photo={game[orientation].avatar_url}
             rating={game[orientation].rating}
             delta={game[orientation].delta}
             ms={clock(orientation)}

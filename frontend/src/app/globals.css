@@ -1294,16 +1294,41 @@ html[data-legal-dots="off"] .sq-target::after, html[data-legal-dots="off"] .sq-c
 
 /* ---------- Coaches ---------- */
 .coach-avatar {
-  flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 600; letter-spacing: 0.02em;
-  color: #0d1a28; background: var(--coach, var(--accent));
+  flex: none; display: block; overflow: hidden; border-radius: 50%;
+  background: var(--coach, var(--accent));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
-.coach-avatar[data-coach="attacker"] { --coach: #e78d3e; }
-.coach-avatar[data-coach="defender"] { --coach: #74b360; }
-.coach-avatar[data-coach="positional"] { --coach: #6aa6e6; }
-.coach-avatar[data-coach="theory"] { --coach: #b79be0; }
-.coach-avatar[data-coach="opening"] { --coach: #e2b84d; }
-.coach-avatar[data-coach="endgame"] { --coach: #9fb3c8; }
-.coach-avatar[data-coach="tactician"] { --coach: #e45e52; color: #fff; }
+.coach-avatar[data-coach="attacker"] { --coach: #e9a46a; }
+.coach-avatar[data-coach="defender"] { --coach: #9cc78c; }
+.coach-avatar[data-coach="positional"] { --coach: #93bde9; }
+.coach-avatar[data-coach="theory"] { --coach: #c4b3df; }
+.coach-avatar[data-coach="opening"] { --coach: #e8cd84; }
+.coach-avatar[data-coach="endgame"] { --coach: #b6c4d3; }
+.coach-avatar[data-coach="tactician"] { --coach: #e98a80; }
+.coach-face { display: block; width: 100%; height: 100%; }
+.coach-face :is(.cf-eyes, .cf-look, .cf-head, .cf-dots circle) { transform-box: fill-box; transform-origin: center; }
+/* A blink every few seconds; it changes no layout and moves nothing across the screen, so it stays on. */
+.coach-face .cf-eyes { animation: cf-blink 5.4s infinite; }
+.coach-avatar[data-coach="defender"] .cf-eyes { animation-delay: -1.3s; }
+.coach-avatar[data-coach="positional"] .cf-eyes { animation-delay: -2.6s; }
+.coach-avatar[data-coach="theory"] .cf-eyes { animation-delay: -3.9s; }
+.coach-avatar[data-coach="opening"] .cf-eyes { animation-delay: -0.7s; }
+.coach-avatar[data-coach="endgame"] .cf-eyes { animation-delay: -4.6s; }
+.coach-avatar[data-coach="tactician"] .cf-eyes { animation-delay: -2s; }
+.coach-face[data-mood="think"] .cf-look { translate: -1px -1.4px; transition: translate 0.25s ease; }
+.coach-face .cf-dots circle { animation: cf-dot 1.2s ease-in-out infinite both; }
+.coach-face .cf-dots circle:nth-child(2) { animation-delay: 0.2s; }
+.coach-face .cf-dots circle:nth-child(3) { animation-delay: 0.4s; }
+@media (prefers-reduced-motion: no-preference) {
+  .coach-face .cf-head { animation: cf-breathe 3.6s ease-in-out infinite alternate; }
+  .coach-face[data-mood="happy"] .cf-head { animation: cf-hop 0.5s ease-out 3 alternate; }
+  .coach-face[data-mood="sad"] .cf-head { animation: cf-droop 0.6s ease-out forwards; }
+}
+@keyframes cf-blink { 0%, 93%, 100% { scale: 1 1; } 95.5% { scale: 1 0.1; } }
+@keyframes cf-dot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes cf-breathe { from { translate: 0 0.4px; } to { translate: 0 -0.6px; } }
+@keyframes cf-hop { from { translate: 0 0; } to { translate: 0 -2.4px; } }
+@keyframes cf-droop { to { translate: 0 1.6px; rotate: -4deg; } }
 .coach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .coach-grid-compact { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .coach-card { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); cursor: pointer; }

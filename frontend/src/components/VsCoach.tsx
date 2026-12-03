@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { Board, type Arrow } from "./Board";
 import { GameEnd } from "./GameEnd";
 import { CoachAvatar, CoachPicker, CoachSelect } from "./CoachPicker";
+import type { Mood } from "./CoachFace";
+import { PlayerPhoto } from "./Avatar";
+import { useUser } from "@/lib/user";
 import { chooseMove, coachById, coachTip, playMove, PLAY_LEVELS, reasonText, say, type CoachId } from "@/lib/coaches";
 import { Engine, type EngineUpdate } from "@/lib/engine";
 import type { Dict, Lang } from "@/lib/i18n";
@@ -35,6 +38,7 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
   const [color, setColor] = useState<Side | "random">("white");
   const [game, setGame] = useState<Game | null>(null);
   const [thinking, setThinking] = useState(false);
+  const { user } = useUser();
   const [hint, setHint] = useState<Arrow | null>(null);
   const engine = useRef<Engine | null>(null);
   const rep = useRef<Repertoire | null>(null);
@@ -226,12 +230,15 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
   // ---------- the game ----------
   const c = board(game.moves);
   const last = game.moves.at(-1) ?? null;
+  const youWon = !!game.over && game.over.result !== "1/2-1/2" && (game.over.result === "1-0") === (game.side === "white");
+  // The player bar shows the coach as your opponent: pleased when it wins, downcast when it loses.
+  const rivalMood: Mood = thinking ? "think" : !game.over || game.over.result === "1/2-1/2" ? "idle" : youWon ? "sad" : "happy";
   return (
     <div className="workspace play-game vs-coach">
       <div className="stage stage-solo">
         <div className="board-col">
           <div className="play-player">
-            <CoachAvatar id={coach.id} size={28} />
+            <CoachAvatar id={coach.id} size={32} mood={rivalMood} />
             <span className="player-name">{name}</span>
             <span className="player-rating">{st.label || t.blindfold.full}</span>
             {thinking && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
@@ -249,7 +256,8 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
                 reason={game.over.reason}
                 coach={{
                   id: coach.id,
-                  text: game.over.result === "1/2-1/2" ? t.end.coach.draw : (game.over.result === "1-0") === (game.side === "white") ? t.end.coach.win : t.end.coach.loss,
+                  text: game.over.result === "1/2-1/2" ? t.end.coach.draw : youWon ? t.end.coach.win : t.end.coach.loss,
+                  mood: youWon ? "happy" : "idle",
                 }}
                 stats={(["best", "excellent", "good", "inaccuracy", "mistake", "blunder"] as const)
                   .map((cls) => ({ cls, label: t.end.classes[cls], count: game.marks.filter((m) => m === cls).length }))
@@ -274,7 +282,8 @@ export function VsCoach({ t, lang }: { t: Dict; lang: Lang }) {
             )}
           </div>
           <div className="play-player">
-            <span className="player-name">{t.play.you}</span>
+            <PlayerPhoto name={user?.display_name} url={user?.avatar_url} label={t.play.you} />
+            <span className="player-name">{user ? user.display_name : t.play.you}</span>
           </div>
         </div>
       </div>
