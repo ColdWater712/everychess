@@ -31,6 +31,8 @@ export type Dashboard = {
   activity: { day: string; count: number }[];
   openings: { name: string; eco: string | null; slug: string | null; games: number; score: number | null }[];
   online: { category: string; rating: number; games: number; win: number; draw: number; loss: number }[];
+  linked_syncing: boolean;
+  analysing: number;
 };
 
 export type PlayOptions = { time_controls: [number, number][]; ranges: (number | null)[]; ratings: Record<string, number>; active_game: string | null };

@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     analysis_hash_mb: int = 64
     daily_analysis_quota: int = 30
     max_games_per_user: int = 500
+    # Linked Lichess and Chess.com accounts: recent games imported per site, and the depth they are analysed at.
+    linked_games: int = 10
+    linked_depth: int = 14
     max_pgn_chars: int = 100_000
     # Explanations (stage 3). Without a key, the API answers with template explanations.
     # auto: Gemini when its key is set, else Claude when its key is set, else templates.

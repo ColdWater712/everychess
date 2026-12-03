@@ -134,7 +134,7 @@ async def request_analysis(game_id: uuid.UUID, body: AnalysisIn, user: CurrentUs
         return _job_out(active)
     since = datetime.now(UTC) - timedelta(days=1)
     used = await db.scalar(
-        select(func.count()).select_from(Analysis).where(Analysis.user_id == user.id, Analysis.created_at >= since)
+        select(func.count()).select_from(Analysis).where(Analysis.user_id == user.id, Analysis.created_at >= since, Analysis.auto.is_(False))
     )
     if (used or 0) >= s.daily_analysis_quota:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "quota-exceeded")

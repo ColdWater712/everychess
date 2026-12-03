@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Download, FolderOpen, LoaderCircle, LogIn, UserPlus } from "lucide-react";
+import { Check, FolderOpen, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AccountDialog, syncLinkedAccounts, type AccountMode } from "./AccountDialog";
+import { AccountDialog, type AccountMode } from "./AccountDialog";
 import { Topbar } from "./Topbar";
 import { AccountOverview } from "./AccountOverview";
 import { ApiError, api, type User } from "@/lib/api";
@@ -27,8 +27,7 @@ export function Profile() {
   const [form, setForm] = useState({ display_name: "", lichess_username: "", chesscom_username: "" });
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [gamesVersion, setGamesVersion] = useState(0);
+  const gamesVersion = 0; // the games dialog reloads its list each time it opens
 
   function adopt(u: User | null) {
     setUser(u);
@@ -75,31 +74,10 @@ export function Profile() {
           chesscom_username: form.chesscom_username.trim() || null,
         }),
       );
-      setNote(p.saved);
+      const linking = (form.lichess_username.trim() && form.lichess_username.trim() !== (user?.lichess_username ?? "")) || (form.chesscom_username.trim() && form.chesscom_username.trim() !== (user?.chesscom_username ?? ""));
+      setNote(linking ? p.linkedSaved : p.saved);
     } catch (e) {
       setError(t.account.errors[e instanceof ApiError ? e.code : "error"] ?? t.account.errors.error);
-    }
-  }
-
-  async function importFromLinked() {
-    if (!user) return;
-    const lichess = form.lichess_username.trim() || null;
-    const chesscom = form.chesscom_username.trim() || null;
-    if (!lichess && !chesscom) return;
-    setImporting(true);
-    setNote(null);
-    setError(null);
-    try {
-      if (lichess !== (user.lichess_username ?? null) || chesscom !== (user.chesscom_username ?? null)) {
-        adopt(await api.updateMe({ lichess_username: lichess, chesscom_username: chesscom }));
-      }
-      const count = await syncLinkedAccounts(lichess, chesscom, 15);
-      setNote(count > 0 ? p.importedCount(count) : p.noGamesImported);
-      if (count > 0) setGamesVersion((v) => v + 1);
-    } catch (e) {
-      setError(t.account.errors[e instanceof ApiError ? e.code : "error"] ?? t.account.errors.error);
-    } finally {
-      setImporting(false);
     }
   }
 
@@ -189,15 +167,6 @@ export function Profile() {
                 <div className="bf-row">
                   <button type="submit" className="btn btn-primary">
                     {p.saveProfile}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
-                    disabled={importing || (!form.lichess_username.trim() && !form.chesscom_username.trim())}
-                    onClick={importFromLinked}
-                  >
-                    {importing ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-                    {importing ? p.importingGames : p.importGames}
                   </button>
                   <button type="button" className="btn btn-quiet" onClick={() => setDialog({ open: true, mode: "games" })}>
                     <FolderOpen size={16} aria-hidden="true" /> {p.myGames}

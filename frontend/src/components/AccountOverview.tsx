@@ -235,16 +235,25 @@ export function AccountOverview({ t }: { t: Dict }) {
   useEffect(() => {
     if (!user) return;
     let live = true;
-    api.dashboard().then(
-      (r) => live && setData(r),
-      () => live && setData("error"),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      api.dashboard().then(
+        (r) => {
+          if (!live) return;
+          setData(r);
+          // Linked games are still arriving or being analysed: check again until the numbers settle.
+          if (r.linked_syncing || r.analysing > 0) timer = setTimeout(load, 15000);
+        },
+        () => live && setData("error"),
+      );
+    load();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-    // Reload only when the account changes, not on every profile edit
+    // Reload when the account or its linked names change, not on every profile edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, user?.lichess_username, user?.chesscom_username]);
 
   async function signOut() {
     try {
@@ -449,7 +458,9 @@ export function AccountOverview({ t }: { t: Dict }) {
                   ? `${ready.moves.accuracy.toLocaleString(t.locale)}%`
                   : "–"}
               </p>
-              <p className="stat-note">{d.accuracyHint(ready.moves.games)}</p>
+              <p className="stat-note" role="status">
+                {ready.linked_syncing ? s.importing : ready.analysing > 0 ? s.analysingN(ready.analysing) : d.accuracyHint(ready.moves.games)}
+              </p>
             </div>
             <div className="stat">
               <p className="stat-label">{d.games}</p>
@@ -585,7 +596,7 @@ export function AccountOverview({ t }: { t: Dict }) {
                   ceil={100}
                 />
               ) : (
-                <p className="verdict-note">{s.noAccuracy}</p>
+                <p className="verdict-note">{ready.linked_syncing || ready.analysing > 0 ? s.analysingSoon : s.noAccuracy}</p>
               )}
             </section>
 

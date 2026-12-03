@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from ..config import get_settings
 from ..deps import CurrentUser, Db
+from ..linked import is_syncing, schedule_sync
 from ..models import Analysis, Explanation, MoveEval, OnlineGame, PlayRating, PuzzleAttempt, User, UserGame
 
 router = APIRouter(prefix="/api/me", tags=["dashboard"])
@@ -101,6 +102,9 @@ class DashboardOut(BaseModel):
     activity: list[ActivityDay]
     openings: list[OpeningStat]
     online: list[OnlineStat]
+    # Games from linked accounts still being fetched or analysed; the profile says so instead of an empty chart.
+    linked_syncing: bool = False
+    analysing: int = 0
 
 
 ACTIVITY_DAYS = 182
@@ -153,6 +157,7 @@ def my_side(user: User, white: str | None, black: str | None) -> str | None:
 
 @router.get("/dashboard", response_model=DashboardOut)
 async def dashboard(user: CurrentUser, db: Db):
+    schedule_sync(user)  # picks up new games from linked accounts, at most every half hour
     games = (await db.scalars(select(UserGame).where(UserGame.user_id == user.id).order_by(UserGame.updated_at.desc()))).all()
     latest: dict = {}
     for a in (await db.scalars(select(Analysis).where(Analysis.user_id == user.id).order_by(Analysis.created_at))).all():
@@ -288,6 +293,8 @@ async def dashboard(user: CurrentUser, db: Db):
         ),
         openings=openings,
         online=online,
+        linked_syncing=is_syncing(user.id),
+        analysing=sum(1 for a in latest.values() if a.status in ("queued", "running")),
     )
 
 

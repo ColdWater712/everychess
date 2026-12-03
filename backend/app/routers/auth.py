@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..deps import COOKIE_NAME, CurrentUser, Db, client_ip
+from ..linked import schedule_sync
 from ..models import Session, User
 from ..schemas import LoginIn, ProfileIn, RegisterIn, UserOut
 from ..security import RateLimiter, hash_password, hash_token, new_session_token, verify_password
@@ -58,6 +59,7 @@ async def register(body: RegisterIn, request: Request, response: Response, db: D
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "email-taken") from None
     await _start_session(db, response, user)
+    schedule_sync(user, force=True)
     return user
 
 
@@ -88,6 +90,7 @@ async def me(user: CurrentUser):
 
 @router.patch("/me", response_model=UserOut)
 async def update_me(body: ProfileIn, user: CurrentUser, db: Db):
+    before = (user.lichess_username, user.chesscom_username)
     for field, value in body.model_dump(exclude_unset=True).items():
         if isinstance(value, str):
             value = value.strip() or None
@@ -96,6 +99,8 @@ async def update_me(body: ProfileIn, user: CurrentUser, db: Db):
         setattr(user, field, value)
     db.add(user)
     await db.commit()
+    if (user.lichess_username, user.chesscom_username) != before:
+        schedule_sync(user, force=True)  # a newly linked account starts importing straight away
     return user
 
 
