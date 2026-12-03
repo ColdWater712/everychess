@@ -16,6 +16,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # 10 attempts per IP per 10 minutes for login and register together
 _limiter = RateLimiter(limit=10, window_s=600)
+# And 10 failed sign-ins per account per 15 minutes, which holds even when the caller spreads over many IPs
+_account_limiter = RateLimiter(limit=10, window_s=900)
 
 
 def _limit(request: Request) -> None:
@@ -66,8 +68,12 @@ async def register(body: RegisterIn, request: Request, response: Response, db: D
 @router.post("/login", response_model=UserOut)
 async def login(body: LoginIn, request: Request, response: Response, db: Db):
     _limit(request)
-    user = (await db.execute(select(User).where(User.email == body.email.lower()))).scalar_one_or_none()
+    email = body.email.lower()
+    if _account_limiter.blocked(email):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too-many-attempts")
+    user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if not verify_password(user.password_hash if user else None, body.password) or user is None:
+        _account_limiter.allow(email)  # counts the failure
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad-credentials")
     # Drop this user's expired sessions while we are here
     await db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < datetime.now(UTC)))

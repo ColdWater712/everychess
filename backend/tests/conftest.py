@@ -3,6 +3,7 @@ import os
 # Point the app at a separate test database before it is imported
 os.environ.setdefault("EC_DATABASE_URL", "postgresql+asyncpg://everychess:everychess@localhost:5432/everychess_test")
 os.environ["EC_DAILY_ANALYSIS_QUOTA"] = "2"
+os.environ["EC_WRITE_RATE_PER_MINUTE"] = "100000"
 
 import asyncpg  # noqa: E402
 import pytest  # noqa: E402
@@ -32,6 +33,7 @@ async def database():
 @pytest.fixture(autouse=True)
 def fresh_limiter():
     auth_router._limiter = RateLimiter(limit=10, window_s=600)
+    auth_router._account_limiter = RateLimiter(limit=10, window_s=900)
 
 
 HEADERS = {"x-requested-with": "everychess"}

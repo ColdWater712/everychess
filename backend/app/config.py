@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     analysis_hash_mb: int = 64
     daily_analysis_quota: int = 30
     max_games_per_user: int = 500
+    write_rate_per_minute: int = 120
     # Linked Lichess and Chess.com accounts: recent games imported per site, and the depth they are analysed at.
     linked_games: int = 10
     linked_depth: int = 14

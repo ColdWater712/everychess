@@ -1,9 +1,9 @@
-fastapi==0.124.*
+fastapi==0.165.*
 uvicorn[standard]==0.38.*
 sqlalchemy[asyncio]==2.0.*
 asyncpg==0.31.*
 alembic==1.17.*
-pydantic-settings==2.12.*
+pydantic-settings==2.14.*
 argon2-cffi==25.1.*
 chess==1.11.*
 email-validator==2.3.*

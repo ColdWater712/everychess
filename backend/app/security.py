@@ -41,12 +41,20 @@ class RateLimiter:
         self.window = window_s
         self.hits: dict[str, deque[float]] = defaultdict(deque)
 
-    def allow(self, key: str) -> bool:
+    def _recent(self, key: str) -> deque[float]:
         now = time.monotonic()
         q = self.hits[key]
         while q and now - q[0] > self.window:
             q.popleft()
+        return q
+
+    def blocked(self, key: str) -> bool:
+        """True once the key has used up its allowance, without counting this check."""
+        return len(self._recent(key)) >= self.limit
+
+    def allow(self, key: str) -> bool:
+        q = self._recent(key)
         if len(q) >= self.limit:
             return False
-        q.append(now)
+        q.append(time.monotonic())
         return True

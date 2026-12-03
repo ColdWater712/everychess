@@ -8,6 +8,8 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
+from .deps import client_ip
+from .security import RateLimiter
 from .progames import seed_broadcasts, seed_pro_games_if_empty
 from .routers import auth, avatars, dashboard, explanations, games, news, openings, play, progames, puzzles, studies
 from .worker import run_embedded_worker
@@ -39,15 +41,28 @@ async def lifespan(_app: FastAPI):
                 task.cancel()
 
 
+settings = get_settings()
+# The interactive docs list every route; keep them for local work only. Production runs with secure cookies.
+_docs = not settings.cookie_secure
+
 app = FastAPI(
     title="EveryChess API",
     version="0.2.0",
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if _docs else None,
+    redoc_url=None,
+    openapi_url="/api/openapi.json" if _docs else None,
     lifespan=lifespan,
 )
 
-settings = get_settings()
+# Writes per client per minute across the whole API: a ceiling against scripted abuse, far above normal play.
+_writes = RateLimiter(limit=settings.write_rate_per_minute, window_s=60)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
 if settings.cors_origins:
     app.add_middleware(
         CORSMiddleware,
@@ -59,9 +74,21 @@ if settings.cors_origins:
 
 
 @app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if settings.cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    return response
+
+
+@app.middleware("http")
 async def json_only_writes(request: Request, call_next):
     """Cross-site forms cannot send JSON without a preflight, so requiring it blocks CSRF on cookie auth."""
     if request.method in ("POST", "PATCH", "PUT", "DELETE"):
+        if not _writes.allow(client_ip(request)):
+            return JSONResponse({"detail": "too-many-requests"}, status_code=429)
         ctype = request.headers.get("content-type", "")
         has_body = request.headers.get("content-length", "0") not in ("", "0")
         if has_body and not ctype.startswith("application/json"):

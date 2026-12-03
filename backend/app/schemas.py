@@ -8,14 +8,18 @@ Level = Literal["beginner", "advanced", "master"]
 Lang = Literal["id", "en"]
 
 
+# Lichess and Chess.com usernames: letters, digits, underscore and hyphen (spaces around are trimmed later)
+ACCOUNT_NAME = r"^\s*[A-Za-z0-9_-]*\s*$"
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=200)
     display_name: str = Field(min_length=1, max_length=60)
     level: Level = "advanced"
     lang: Lang = "id"
-    lichess_username: str | None = Field(default=None, max_length=40)
-    chesscom_username: str | None = Field(default=None, max_length=40)
+    lichess_username: str | None = Field(default=None, max_length=40, pattern=ACCOUNT_NAME)
+    chesscom_username: str | None = Field(default=None, max_length=40, pattern=ACCOUNT_NAME)
 
     @field_validator("display_name")
     @classmethod
@@ -35,8 +39,8 @@ class ProfileIn(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=60)
     level: Level | None = None
     lang: Lang | None = None
-    lichess_username: str | None = Field(default=None, max_length=40)
-    chesscom_username: str | None = Field(default=None, max_length=40)
+    lichess_username: str | None = Field(default=None, max_length=40, pattern=ACCOUNT_NAME)
+    chesscom_username: str | None = Field(default=None, max_length=40, pattern=ACCOUNT_NAME)
 
 
 class UserOut(BaseModel):
