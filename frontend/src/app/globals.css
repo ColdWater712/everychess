@@ -1102,8 +1102,11 @@ a.btn { text-decoration: none; }
 .home-novelty .miniboard { width: 72px; }
 @media (max-width: 1080px) {
   .home-top { grid-template-columns: 1fr; }
-  .home-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Five shortcuts on a six-column grid: two wide, then three, so no row ends with a gap */
+  .home-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .home-actions .tile-title, .home-main { grid-column: 1 / -1; }
+  .home-action { grid-column: span 2; }
+  .home-action:nth-child(3), .home-action:nth-child(4) { grid-column: span 3; }
   .home-bottom { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
@@ -1117,7 +1120,7 @@ a.btn { text-decoration: none; }
   .topbar-row > .topnav[data-overflow="start"] { mask-image: linear-gradient(to left, #000 85%, transparent); }
   .topbar-row > .topnav[data-overflow="both"] { mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
   .topbar.is-wide .topnav-list { justify-content: flex-start; gap: 16px; width: max-content; padding-inline-end: 8px; }
-  .home-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px; }
+  .home-actions { padding: 12px; }
   .home-action { flex-direction: column; justify-content: center; height: auto; min-height: 64px; padding: 8px 6px; gap: 6px; text-align: center; font-size: 12.5px; line-height: 1.25; }
 }
 
