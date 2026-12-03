@@ -166,6 +166,13 @@ export function loadInput(text: string): GameTree {
   return tree;
 }
 
+/** The main-line move marked as a novelty by the `Novelty` tag (its ply), if any. */
+export function noveltyId(tree: GameTree): string | null {
+  const ply = Number(tree.headers.Novelty);
+  if (!Number.isInteger(ply) || ply < 1) return null;
+  return mainline(tree).find((n) => n.ply === ply && n.san)?.id ?? null;
+}
+
 function moveNumberPrefix(node: GameNode, force: boolean) {
   // node.ply is the ply after the move; the move was made at ply - 1
   const before = node.ply - 1;
@@ -187,11 +194,12 @@ export function toPgn(tree: GameTree): string {
     .join("\n");
 
   const parts: string[] = [];
+  const novelty = noveltyId(tree);
   const walk = (parentId: string, force: boolean) => {
     const parent = tree.nodes[parentId];
     if (!parent.children.length) return;
     const [main, ...vars] = parent.children.map((c) => tree.nodes[c]);
-    parts.push(moveNumberPrefix(main, force) + main.san);
+    parts.push(moveNumberPrefix(main, force) + main.san + (main.id === novelty ? " $146" : ""));
     for (const v of vars) {
       parts.push("(" + moveNumberPrefix(v, true) + v.san);
       walk(v.id, false);

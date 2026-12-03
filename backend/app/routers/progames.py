@@ -182,9 +182,12 @@ def to_pgn(g: ProGame) -> str:
         return f'[{k} "{str(v).replace(chr(92), "").replace(chr(34), "")}"]'
 
     tags = [tag("Event", g.event), tag("Site", g.site), tag("Date", g.date), tag("Round", g.round), tag("White", g.white), tag("Black", g.black), tag("Result", g.result)]
-    for k, v in (("WhiteElo", g.white_elo), ("BlackElo", g.black_elo), ("WhiteTitle", g.white_title), ("BlackTitle", g.black_title), ("ECO", g.eco)):
+    # Novelty is our own tag: the ply of the first move no earlier master game reached.
+    for k, v in (("WhiteElo", g.white_elo), ("BlackElo", g.black_elo), ("WhiteTitle", g.white_title), ("BlackTitle", g.black_title), ("ECO", g.eco), ("Novelty", g.novelty_ply)):
         if v:
             tags.append(tag(k, v))
     san = g.moves.split()
-    body = " ".join(f"{i // 2 + 1}. {m}" if i % 2 == 0 else m for i, m in enumerate(san))
+    # $146 is the standard PGN glyph for a novelty ("N"), placed on the move itself.
+    marked = [f"{m} $146" if g.novelty_ply == i + 1 else m for i, m in enumerate(san)]
+    body = " ".join(f"{i // 2 + 1}. {m}" if i % 2 == 0 else m for i, m in enumerate(marked))
     return "\n".join(tags) + f"\n\n{body} {g.result}\n"

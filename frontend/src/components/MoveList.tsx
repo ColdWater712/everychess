@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef } from "react";
-import type { GameNode, GameTree } from "@/lib/tree";
+import { noveltyId, type GameNode, type GameTree } from "@/lib/tree";
 import { GLYPH, type MoveReview } from "@/lib/review";
 import type { Dict } from "@/lib/i18n";
 
@@ -17,12 +17,14 @@ function MoveButton({
   node,
   current,
   review,
+  novelty,
   onSelect,
   t,
 }: {
   node: GameNode;
   current: boolean;
   review?: MoveReview;
+  novelty?: boolean;
   onSelect: (id: string) => void;
   t: Dict;
 }) {
@@ -33,16 +35,24 @@ function MoveButton({
       className="move"
       data-current={current || undefined}
       data-class={c}
+      data-novelty={novelty || undefined}
       aria-current={current ? "step" : undefined}
       onClick={() => onSelect(node.id)}
     >
       <span className="move-san">{node.san}</span>
-      {c && GLYPH[c] && (
-        <span className="glyph" data-class={c} title={t.classes[c]}>
-          {GLYPH[c]}
-          <span className="sr-only"> {t.classes[c]}</span>
-        </span>
-      )}
+      <span className="move-marks">
+        {novelty && (
+          <span className="glyph glyph-novelty" title={t.noveltyMark}>
+            N<span className="sr-only"> {t.noveltyMark}</span>
+          </span>
+        )}
+        {c && GLYPH[c] && (
+          <span className="glyph" data-class={c} title={t.classes[c]}>
+            {GLYPH[c]}
+            <span className="sr-only"> {t.classes[c]}</span>
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -85,6 +95,9 @@ export function MoveList({ tree, currentId, reviews, onSelect, t }: Props) {
   }, [currentId]);
 
   const root = tree.nodes[tree.rootId];
+  const novelty = noveltyId(tree);
+  const result = tree.headers.Result;
+  const finished = result === "1-0" || result === "0-1" || result === "1/2-1/2";
   if (!root.children.length) {
     return (
       <div className="moves-empty">
@@ -123,12 +136,12 @@ export function MoveList({ tree, currentId, reviews, onSelect, t }: Props) {
         <li key={i} className="moves-row">
           <span className="moves-num">{r.num}</span>
           {r.white ? (
-            <MoveButton node={r.white} current={r.white.id === currentId} review={reviews[r.white.id]} onSelect={onSelect} t={t} />
+            <MoveButton node={r.white} current={r.white.id === currentId} review={reviews[r.white.id]} novelty={r.white.id === novelty} onSelect={onSelect} t={t} />
           ) : (
             <span className="move move-empty">…</span>
           )}
           {r.black ? (
-            <MoveButton node={r.black} current={r.black.id === currentId} review={reviews[r.black.id]} onSelect={onSelect} t={t} />
+            <MoveButton node={r.black} current={r.black.id === currentId} review={reviews[r.black.id]} novelty={r.black.id === novelty} onSelect={onSelect} t={t} />
           ) : (
             <span className="move move-empty" />
           )}
@@ -143,6 +156,12 @@ export function MoveList({ tree, currentId, reviews, onSelect, t }: Props) {
           )}
         </li>
       ))}
+      {finished && (
+        <li className="moves-result">
+          <span className="moves-result-score">{result === "1/2-1/2" ? "½–½" : result.replace("-", "–")}</span>
+          <span className="moves-result-text">{result === "1-0" ? t.resultWhite : result === "0-1" ? t.resultBlack : t.resultDraw}</span>
+        </li>
+      )}
     </ol>
   );
 }

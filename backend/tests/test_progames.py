@@ -94,3 +94,13 @@ def test_recent_months_are_complete_and_oldest_first():
     assert recent_months(3, date(2026, 12, 3)) == ["2026-09", "2026-10", "2026-11"]
     assert recent_months(2, date(2027, 1, 31)) == ["2026-11", "2026-12"]
     assert recent_months(0, date(2027, 1, 31)) == []
+
+
+def test_pgn_marks_the_novelty_and_ends_with_the_result():
+    from app.models import ProGame
+    from app.routers.progames import to_pgn
+
+    g = ProGame(event="E", site="S", date="2026.10.31", round="1", white="A", black="B", result="0-1", moves="e4 e5 Nf3 Nc6", novelty_ply=3)
+    pgn = to_pgn(g)
+    assert '[Novelty "3"]' in pgn
+    assert pgn.rstrip().endswith("1. e4 e5 2. Nf3 $146 Nc6 0-1")
