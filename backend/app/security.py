@@ -58,3 +58,7 @@ class RateLimiter:
             return False
         q.append(time.monotonic())
         return True
+
+    def reset(self, key: str) -> None:
+        """Clear a key's history, e.g. after a genuine success."""
+        self.hits.pop(key, None)

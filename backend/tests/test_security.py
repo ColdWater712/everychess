@@ -16,15 +16,21 @@ async def test_api_sends_security_headers(client):
 
 
 @aio
-async def test_failed_sign_ins_lock_the_account_whatever_the_ip(client, user):
+async def test_failed_sign_ins_throttle_guessing_but_never_lock_the_owner(client, user):
     auth_router._limiter = RateLimiter(limit=1000, window_s=600)  # the per-IP limit is not what is tested here
     auth_router._account_limiter = RateLimiter(limit=3, window_s=900)
     for i in range(3):
         r = await client.post("/api/auth/login", json={"email": user["email"], "password": "wrong password"}, headers={"x-forwarded-for": f"10.0.0.{i}"})
         assert r.status_code == 401
-    # The right password is refused too until the window passes, so guessing cannot continue from new IPs
-    r = await client.post("/api/auth/login", json={"email": user["email"], "password": user["password"]}, headers={"x-forwarded-for": "10.0.0.99"})
+    # A further WRONG guess is throttled across IPs, so credential-stuffing cannot continue
+    r = await client.post("/api/auth/login", json={"email": user["email"], "password": "still wrong"}, headers={"x-forwarded-for": "10.0.0.98"})
     assert r.status_code == 429
+    # ...but the real owner's correct password still succeeds: a wrong-password flood on a known
+    # email must never lock the owner out (no account-lockout DoS), and a genuine sign-in clears the count
+    r = await client.post("/api/auth/login", json={"email": user["email"], "password": user["password"]}, headers={"x-forwarded-for": "10.0.0.99"})
+    assert r.status_code == 200
+    r = await client.post("/api/auth/login", json={"email": user["email"], "password": "wrong again"}, headers={"x-forwarded-for": "10.0.0.100"})
+    assert r.status_code == 401
 
 
 @aio

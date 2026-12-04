@@ -1,0 +1,6 @@
+# Kontak untuk melaporkan kerentanan keamanan EveryChess.
+# Contact to report a security vulnerability in EveryChess.
+Contact: https://github.com/ColdWater712/everychess/security/advisories/new
+Expires: 2027-12-04T00:00:00.000Z
+Preferred-Languages: id, en
+Canonical: https://everychess.site/.well-known/security.txt
