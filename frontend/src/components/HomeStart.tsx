@@ -1,13 +1,11 @@
 "use client";
 
-import { BookOpen, ChevronRight, Database, EyeOff, Puzzle, SquarePlus } from "lucide-react";
+import { BookOpen, ChevronRight, Database, EyeOff, Library, Puzzle, SquarePlus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CoachAvatar } from "./CoachPicker";
 import type { PlayOptions } from "@/lib/api";
-import { COACHES, say, type CoachId } from "@/lib/coaches";
-import type { Dict, Lang } from "@/lib/i18n";
-import { usePrefs } from "@/lib/prefs";
+import { COACHES } from "@/lib/coaches";
+import type { Dict } from "@/lib/i18n";
 
 /** One tap into a seek: the most played clocks, each with the player's rating in that category. */
 const CLOCKS: { tc: string; cat: "blitz" | "rapid" }[] = [
@@ -16,18 +14,12 @@ const CLOCKS: { tc: string; cat: "blitz" | "rapid" }[] = [
   { tc: "15+10", cat: "rapid" },
 ];
 
-/** The home page's way in: play someone now, pick a coach by face, or go and practise. */
-export function HomeStart({ t, lang, ratings }: { t: Dict; lang: Lang; ratings: PlayOptions["ratings"] | null }) {
+/** A few faces stacked on the coach card as a preview; the rest are chosen on the play screen. */
+const COACH_FACES = COACHES.slice(0, 4);
+
+/** The home page's two ways into a game: play someone now, or play a coach. */
+export function HomeStart({ t, ratings }: { t: Dict; ratings: PlayOptions["ratings"] | null }) {
   const h = t.home;
-  const router = useRouter();
-  const [, setPrefs] = usePrefs();
-
-  function playCoach(id: CoachId) {
-    setPrefs({ coach: id });
-    router.push("/play?mode=coach");
-  }
-
-
   return (
     <nav className="home-start" aria-label={h.start}>
       <section className="hs-block" aria-labelledby="hs-online">
@@ -50,57 +42,58 @@ export function HomeStart({ t, lang, ratings }: { t: Dict; lang: Lang; ratings: 
         </div>
       </section>
 
-      <section className="hs-block" aria-labelledby="hs-coach">
-        <div className="hs-head">
-          <h2 id="hs-coach" className="hs-title">{h.vsCoach}</h2>
-        </div>
-        <ul className="hs-coaches">
-          {COACHES.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="hs-coach" onClick={() => playCoach(c.id)} title={`${say(c.name, lang)} · ${say(c.style, lang)}`}>
-                <CoachAvatar id={c.id} size={40} />
-                <span className="hs-coach-name">{say(c.name, lang).replace(/^(Prof\.|Pak|Mr\.)\s/, "")}</span>
-                <span className="sr-only">{say(c.style, lang)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="hs-note">{h.coachNote}</p>
+      <section className="hs-block">
+        <Link className="hs-coach-card" href="/play?mode=coach">
+          <span className="hs-coach-faces" aria-hidden="true">
+            {COACH_FACES.map((c) => (
+              <span key={c.id} className="hs-coach-face">
+                <CoachAvatar id={c.id} size={34} />
+              </span>
+            ))}
+          </span>
+          <span className="hs-coach-text">
+            <span className="hs-coach-label">{h.vsCoach}</span>
+            <span className="hs-coach-note">{h.coachCount}</span>
+          </span>
+          <ChevronRight className="hs-coach-go" size={18} aria-hidden="true" />
+        </Link>
       </section>
-
     </nav>
   );
 }
 
-/** Where to practise and study, each line saying what you get there. */
-export function HomeTrain({ t, puzzleRating }: { t: Dict; puzzleRating: number | null }) {
+/** The feature grid: the whole app laid out as cards, each saying what you get there. */
+export function HomeFeatures({ t, puzzleRating }: { t: Dict; puzzleRating: number | null }) {
   const h = t.home;
-  const train = [
+  const features = [
     { href: "/analysis", icon: SquarePlus, name: h.analyse, note: h.analyseNote },
     { href: "/puzzles", icon: Puzzle, name: t.navPuzzles, note: puzzleRating ? h.puzzleNoteRated(puzzleRating) : h.puzzleNote },
     { href: "/openings", icon: BookOpen, name: h.repertoire, note: h.repertoireNote },
     { href: "/games", icon: Database, name: h.database, note: h.databaseNote },
+    { href: "/study", icon: Library, name: t.navStudy, note: h.studyNote },
     { href: "/blindfold", icon: EyeOff, name: h.blindfold, note: h.blindfoldNote },
   ];
   return (
-      <section className="panel home-train" aria-labelledby="hs-train">
-        <h2 id="hs-train" className="panel-title">
-          {h.train}
-        </h2>
-        <ul className="hs-list">
-          {train.map(({ href, icon: Icon, name, note }) => (
-            <li key={href}>
-              <Link className="hs-row" href={href}>
-                <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-                <span className="hs-row-text">
-                  <span className="hs-row-name">{name}</span>
-                  <span className="hs-row-note">{note}</span>
-                </span>
-                <ChevronRight className="hs-row-go" size={16} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <section className="home-features" aria-labelledby="home-features-title">
+      <h2 id="home-features-title" className="section-title home-section-title">
+        {h.features}
+      </h2>
+      <ul className="feature-grid">
+        {features.map(({ href, icon: Icon, name, note }) => (
+          <li key={href}>
+            <Link className="feature-card" href={href}>
+              <span className="feature-icon">
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span className="feature-text">
+                <span className="feature-name">{name}</span>
+                <span className="feature-note">{note}</span>
+              </span>
+              <ChevronRight className="feature-go" size={16} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

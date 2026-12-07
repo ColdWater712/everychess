@@ -132,7 +132,7 @@ export function ExplorerPanel({ fen, onPlay, t }: { fen: string; onPlay: (san: s
 }
 
 /** One game as a card: a small board, the players, the result and the event. */
-function GameCard(props: {
+export function GameCard(props: {
   fen: string;
   highlight?: string[];
   title?: string;
@@ -299,7 +299,7 @@ function Landing({ t, lang }: { t: Dict; lang: "id" | "en" }) {
 }
 
 /** One category as a horizontal row of cards: native scrolling with snap, plus Previous and Next buttons. */
-function CardRow({ id, title, hint, t, children }: { id: string; title: string; hint?: string; t: Dict; children: React.ReactNode }) {
+export function CardRow({ id, title, hint, action, t, children }: { id: string; title: string; hint?: string; action?: React.ReactNode; t: Dict; children: React.ReactNode }) {
   const track = useRef<HTMLUListElement>(null);
   const prevBtn = useRef<HTMLButtonElement>(null);
   const nextBtn = useRef<HTMLButtonElement>(null);
@@ -352,14 +352,19 @@ function CardRow({ id, title, hint, t, children }: { id: string; title: string; 
           </h2>
           {hint && <p className="verdict-note">{hint}</p>}
         </div>
-        {isList && (
-          <div className="row-controls">
-            <button ref={prevBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.prevCards} aria-controls={`${id}-track`} onClick={() => step(-1)} disabled={ends.start}>
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            <button ref={nextBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.nextCards} aria-controls={`${id}-track`} onClick={() => step(1)} disabled={ends.end}>
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
+        {(action || isList) && (
+          <div className="row-end">
+            {action}
+            {isList && (
+              <div className="row-controls">
+                <button ref={prevBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.prevCards} aria-controls={`${id}-track`} onClick={() => step(-1)} disabled={ends.start}>
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <button ref={nextBtn} type="button" className="icon-btn icon-btn-sm" aria-label={t.games.nextCards} aria-controls={`${id}-track`} onClick={() => step(1)} disabled={ends.end}>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

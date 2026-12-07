@@ -4,9 +4,9 @@ import { Chess } from "chess.js";
 import { LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { HomeStart, HomeTrain } from "./HomeStart";
+import { HomeFeatures, HomeStart } from "./HomeStart";
 import { MiniBoard } from "./MiniBoard";
-import { useOpenGame } from "./ProGames";
+import { CardRow, GameCard, useOpenGame } from "./ProGames";
 import { Topbar } from "./Topbar";
 import { api, type NewsItem, type PlayOptions, type ProGame, type PuzzleData } from "@/lib/api";
 import { DICTS, type Dict } from "@/lib/i18n";
@@ -190,7 +190,7 @@ export function Dashboard() {
         </header>
 
         <div className="home-top">
-          <HomeStart t={t} lang={settings.lang} ratings={ratings} />
+          <HomeStart t={t} ratings={ratings} />
 
           <div className="home-tiles">
             <Tile
@@ -288,77 +288,80 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="home-bottom">
-          <section className="panel news" aria-labelledby="news-title">
-            <div className="row-head">
-              <h2 id="news-title" className="panel-title">
+        <HomeFeatures t={t} puzzleRating={user?.puzzle_rating ?? null} />
+
+        <CardRow
+          id="home-novelty"
+          title={h.novelties}
+          t={t}
+          action={
+            <Link className="crumbs-link" href="/games">
+              {h.seeAll}
+            </Link>
+          }
+        >
+          {!novel ? (
+            <LoaderCircle className="spin" size={16} aria-hidden="true" />
+          ) : !novel.length ? (
+            <p className="verdict-note">{t.games.noNovelties}</p>
+          ) : (
+            novel
+              .filter((g) => g.novelty_fen)
+              .map((g) => (
+                <GameCard
+                  key={g.id}
+                  fen={g.novelty_fen as string}
+                  white={g.white}
+                  black={g.black}
+                  result={g.result}
+                  event={g.event}
+                  year={g.date.slice(0, 4)}
+                  note={
+                    g.novelty_ply && g.novelty_san
+                      ? t.games.novelty(`${Math.ceil(g.novelty_ply / 2)}${g.novelty_ply % 2 ? "." : "..."} ${g.novelty_san}`)
+                      : undefined
+                  }
+                  onOpen={() => openGame(g.id)}
+                  t={t}
+                />
+              ))
+          )}
+        </CardRow>
+
+        <section className="home-news" aria-labelledby="news-title">
+          <div className="row-head">
+            <div className="section-head">
+              <h2 id="news-title" className="section-title">
                 {h.news}
               </h2>
               <p className="verdict-note">{h.newsSource}</p>
             </div>
-            {news === null && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
-            {news === "error" && <p className="verdict-note">{h.newsFailed}</p>}
-            {Array.isArray(news) && !news.length && <p className="verdict-note">{h.newsEmpty}</p>}
-            {Array.isArray(news) && news.length > 0 && (
-              <ul className="news-list">
-                {news.map((n) => (
-                  <li key={n.url}>
-                    <a className="news-item" href={n.url} target="_blank" rel="noopener noreferrer">
-                      <NewsThumb image={n.image} source={n.source} sourceName={n.source_name} />
-                      <span className="news-body">
-                        <span className="news-meta">
-                          <span className="news-source" data-source={n.source}>
-                            {n.source_name}
-                          </span>
-                          <time dateTime={n.published ?? undefined}>{when(n.published, t)}</time>
-                        </span>
-                        <span className="news-title">{n.title}</span>
-                        {n.excerpt && <span className="news-excerpt">{n.excerpt}</span>}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <div className="home-side">
-          <HomeTrain t={t} puzzleRating={user?.puzzle_rating ?? null} />
-          <section className="panel" aria-labelledby="home-novelties">
-            <div className="row-head">
-              <h2 id="home-novelties" className="panel-title">
-                {h.novelties}
-              </h2>
-              <Link className="crumbs-link" href="/games">
-                {h.seeAll}
-              </Link>
-            </div>
-            {!novel && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
-            {novel && !novel.length && <p className="verdict-note">{t.games.noNovelties}</p>}
-            {novel && novel.length > 0 && (
-              <ul className="home-novelties">
-                {novel.map((g) => (
-                  <li key={g.id}>
-                    <button type="button" className="home-novelty" onClick={() => openGame(g.id)}>
-                      {g.novelty_fen && <MiniBoard fen={g.novelty_fen} />}
-                      <span className="game-card-body">
-                        <span className="pg-name">{g.white}</span>
-                        <span className="pg-name">{g.black}</span>
-                        {g.novelty_ply && g.novelty_san && (
-                          <span className="game-card-note mono">
-                            {t.games.novelty(`${Math.ceil(g.novelty_ply / 2)}${g.novelty_ply % 2 ? "." : "..."} ${g.novelty_san}`)}
-                          </span>
-                        )}
-                        <span className="tile-note">{g.event}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
           </div>
-        </div>
+          {news === null && <LoaderCircle className="spin" size={16} aria-hidden="true" />}
+          {news === "error" && <p className="verdict-note">{h.newsFailed}</p>}
+          {Array.isArray(news) && !news.length && <p className="verdict-note">{h.newsEmpty}</p>}
+          {Array.isArray(news) && news.length > 0 && (
+            <ul className="news-grid">
+              {news.map((n) => (
+                <li key={n.url}>
+                  <a className="news-item" href={n.url} target="_blank" rel="noopener noreferrer">
+                    <NewsThumb image={n.image} source={n.source} sourceName={n.source_name} />
+                    <span className="news-body">
+                      <span className="news-meta">
+                        <span className="news-source" data-source={n.source}>
+                          {n.source_name}
+                        </span>
+                        <time dateTime={n.published ?? undefined}>{when(n.published, t)}</time>
+                      </span>
+                      <span className="news-title">{n.title}</span>
+                      {n.excerpt && <span className="news-excerpt">{n.excerpt}</span>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </main>
     </>
   );
