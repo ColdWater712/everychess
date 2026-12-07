@@ -1041,14 +1041,14 @@ a.btn { text-decoration: none; }
 
 /* ---------- Dashboard (home) ---------- */
 .page-wide { max-width: 1320px; }
-/* The play panel is a short full-width bar: online clocks on the left, the coach card on the right */
-.home-top { display: grid; grid-template-columns: 1fr; gap: 16px; }
+/* The play panel: a column beside the three tiles — clocks, the coach card, then a list of every area */
+.home-top { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .home-start {
-  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 28px; align-items: center;
-  padding: 4px 20px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg);
+  display: grid; gap: 0; align-content: start; padding: 4px 16px; background: var(--surface-1);
+  border: 1px solid var(--line); border-radius: var(--r-lg);
 }
-.hs-block { display: grid; gap: 10px; padding-block: 16px; }
-.hs-block + .hs-block { border-top: 0; }
+.hs-block { display: grid; gap: 10px; padding-block: 14px; }
+.hs-block + .hs-block { border-top: 1px solid var(--line); }
 .hs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .hs-title { font-size: 14px; font-weight: 600; color: var(--text-2); }
 .hs-more { font-size: 13px; color: var(--text-2); text-decoration: none; }
@@ -1083,24 +1083,20 @@ a.btn { text-decoration: none; }
 .hs-coach-note { font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-coach-go { color: var(--text-3); flex: none; transition: translate var(--t-fast) var(--ease); }
 .hs-coach-card:hover .hs-coach-go { translate: 2px 0; color: var(--text-2); }
-/* Feature grid: the whole app laid out as cards, each saying what you get there */
-.home-features { display: grid; gap: 12px; }
-.home-section-title { margin: 4px 0 0; }
-.feature-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 12px; }
-.feature-card {
-  display: flex; align-items: center; gap: 14px; padding: 14px; height: 100%; box-sizing: border-box;
-  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--text); text-decoration: none;
-  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), translate var(--t-fast) var(--ease);
+/* Explore list inside the play panel: the main areas, each saying what you get there */
+.hs-list { list-style: none; margin: 0 -8px; padding: 0; display: grid; }
+.hs-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: 12px; padding: 8px;
+  border-radius: var(--r-sm); color: var(--text-2); text-decoration: none; transition: background-color var(--t-fast) var(--ease);
 }
-.feature-card:hover { background: var(--surface-2); border-color: var(--line-strong); translate: 0 -2px; }
-.feature-card:active { translate: 0 0; }
-.feature-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.feature-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent); }
-.feature-text { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
-.feature-name { font-size: 15px; font-weight: 600; }
-.feature-note { font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feature-go { color: var(--text-3); flex: none; transition: translate var(--t-fast) var(--ease); }
-.feature-card:hover .feature-go { translate: 2px 0; color: var(--text-2); }
+.hs-row:hover { background: var(--surface-2); color: var(--text); }
+.hs-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hs-row-icon { color: var(--accent); }
+.hs-row-text { display: grid; gap: 1px; min-width: 0; }
+.hs-row-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.hs-row-note { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-row-go { color: var(--text-3); transition: translate var(--t-fast) var(--ease); }
+.hs-row:hover .hs-row-go { translate: 2px 0; color: var(--text-2); }
 .home-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tile { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; padding: 14px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); min-width: 0; }
 .tile-title { font-size: 14px; font-weight: 600; color: var(--text-2); }
@@ -1144,6 +1140,10 @@ a.btn { text-decoration: none; }
 .news-source { font-weight: 600; color: var(--text-2); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 11.5px; }
 .news-title { font-size: 15px; font-weight: 600; line-height: 1.35; }
 .news-excerpt { font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
+@media (max-width: 1080px) {
+  /* Under a wide screen the panel sits above the tiles, full width */
+  .home-top { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .home-tiles { grid-template-columns: repeat(3, minmax(220px, 72%)); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 6px; }
   .tile { scroll-snap-align: start; }

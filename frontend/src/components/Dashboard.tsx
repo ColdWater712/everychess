@@ -4,7 +4,7 @@ import { Chess } from "chess.js";
 import { LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { HomeFeatures, HomeStart } from "./HomeStart";
+import { HomeStart } from "./HomeStart";
 import { MiniBoard } from "./MiniBoard";
 import { CardRow, GameCard, useOpenGame } from "./ProGames";
 import { Topbar } from "./Topbar";
@@ -190,7 +190,7 @@ export function Dashboard() {
         </header>
 
         <div className="home-top">
-          <HomeStart t={t} ratings={ratings} />
+          <HomeStart t={t} ratings={ratings} puzzleRating={user?.puzzle_rating ?? null} />
 
           <div className="home-tiles">
             <Tile
@@ -287,8 +287,6 @@ export function Dashboard() {
             )}
           </div>
         </div>
-
-        <HomeFeatures t={t} puzzleRating={user?.puzzle_rating ?? null} />
 
         <CardRow
           id="home-novelty"
