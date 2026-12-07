@@ -1041,13 +1041,14 @@ a.btn { text-decoration: none; }
 
 /* ---------- Dashboard (home) ---------- */
 .page-wide { max-width: 1320px; }
-.home-top { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+/* The play panel is a short full-width bar: online clocks on the left, the coach card on the right */
+.home-top { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .home-start {
-  display: grid; gap: 0; align-content: start; padding: 4px 16px; background: var(--surface-1);
-  border: 1px solid var(--line); border-radius: var(--r-lg);
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 28px; align-items: center;
+  padding: 4px 20px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg);
 }
-.hs-block { display: grid; gap: 10px; padding-block: 14px; }
-.hs-block + .hs-block { border-top: 1px solid var(--line); }
+.hs-block { display: grid; gap: 10px; padding-block: 16px; }
+.hs-block + .hs-block { border-top: 0; }
 .hs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .hs-title { font-size: 14px; font-weight: 600; color: var(--text-2); }
 .hs-more { font-size: 13px; color: var(--text-2); text-decoration: none; }
@@ -1143,12 +1144,6 @@ a.btn { text-decoration: none; }
 .news-source { font-weight: 600; color: var(--text-2); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 11.5px; }
 .news-title { font-size: 15px; font-weight: 600; line-height: 1.35; }
 .news-excerpt { font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
-@media (max-width: 1080px) {
-  .home-top { grid-template-columns: 1fr; }
-  /* Wider than tall here: online on the left, the coach card on the right */
-  .home-start { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; padding: 4px 20px; }
-  .home-start .hs-block + .hs-block { border-top: 0; }
-}
 @media (max-width: 720px) {
   .home-tiles { grid-template-columns: repeat(3, minmax(220px, 72%)); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 6px; }
   .tile { scroll-snap-align: start; }
