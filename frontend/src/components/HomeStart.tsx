@@ -18,15 +18,15 @@ const CLOCKS: { tc: string; cat: "blitz" | "rapid" }[] = [
 const COACH_FACES = COACHES.slice(0, 4);
 
 /** The home page's way in: play online, play a coach, or jump to any part of the app. */
-export function HomeStart({ t, ratings, puzzleRating }: { t: Dict; ratings: PlayOptions["ratings"] | null; puzzleRating: number | null }) {
+export function HomeStart({ t, ratings }: { t: Dict; ratings: PlayOptions["ratings"] | null }) {
   const h = t.home;
   const features = [
-    { href: "/analysis", icon: SquarePlus, name: h.analyse, note: h.analyseNote },
-    { href: "/puzzles", icon: Puzzle, name: t.navPuzzles, note: puzzleRating ? h.puzzleNoteRated(puzzleRating) : h.puzzleNote },
-    { href: "/openings", icon: BookOpen, name: h.repertoire, note: h.repertoireNote },
-    { href: "/games", icon: Database, name: h.database, note: h.databaseNote },
-    { href: "/study", icon: Library, name: t.navStudy, note: h.studyNote },
-    { href: "/blindfold", icon: EyeOff, name: h.blindfold, note: h.blindfoldNote },
+    { href: "/analysis", icon: SquarePlus, name: t.navAnalysis },
+    { href: "/puzzles", icon: Puzzle, name: t.navPuzzles },
+    { href: "/openings", icon: BookOpen, name: t.navOpenings },
+    { href: "/games", icon: Database, name: t.navGames },
+    { href: "/study", icon: Library, name: t.navStudy },
+    { href: "/blindfold", icon: EyeOff, name: t.navBlindfold },
   ];
   return (
     <nav className="home-start" aria-label={h.start}>
@@ -70,15 +70,11 @@ export function HomeStart({ t, ratings, puzzleRating }: { t: Dict; ratings: Play
       <section className="hs-block" aria-labelledby="hs-explore">
         <h2 id="hs-explore" className="hs-title">{h.features}</h2>
         <ul className="hs-list">
-          {features.map(({ href, icon: Icon, name, note }) => (
+          {features.map(({ href, icon: Icon, name }) => (
             <li key={href}>
               <Link className="hs-row" href={href}>
                 <Icon className="hs-row-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-                <span className="hs-row-text">
-                  <span className="hs-row-name">{name}</span>
-                  <span className="hs-row-note">{note}</span>
-                </span>
-                <ChevronRight className="hs-row-go" size={16} aria-hidden="true" />
+                <span className="hs-row-name">{name}</span>
               </Link>
             </li>
           ))}

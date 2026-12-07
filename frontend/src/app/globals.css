@@ -1042,12 +1042,12 @@ a.btn { text-decoration: none; }
 /* ---------- Dashboard (home) ---------- */
 .page-wide { max-width: 1320px; }
 /* The play panel: a column beside the three tiles — clocks, the coach card, then a list of every area */
-.home-top { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.home-top { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
 .home-start {
   display: grid; gap: 0; align-content: start; padding: 4px 16px; background: var(--surface-1);
   border: 1px solid var(--line); border-radius: var(--r-lg);
 }
-.hs-block { display: grid; gap: 10px; padding-block: 14px; }
+.hs-block { display: grid; gap: 9px; padding-block: 10px; }
 .hs-block + .hs-block { border-top: 1px solid var(--line); }
 .hs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .hs-title { font-size: 14px; font-weight: 600; color: var(--text-2); }
@@ -1057,7 +1057,7 @@ a.btn { text-decoration: none; }
 /* Clocks: the quickest way into a game, so they carry the weight of the panel */
 .hs-clocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .hs-clock {
-  display: grid; gap: 2px; justify-items: center; padding: 12px 6px; border-radius: var(--r-md);
+  display: grid; gap: 2px; justify-items: center; padding: 8px 6px; border-radius: var(--r-md);
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); text-decoration: none;
   transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), translate var(--t-fast) var(--ease);
 }
@@ -1083,20 +1083,16 @@ a.btn { text-decoration: none; }
 .hs-coach-note { font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-coach-go { color: var(--text-3); flex: none; transition: translate var(--t-fast) var(--ease); }
 .hs-coach-card:hover .hs-coach-go { translate: 2px 0; color: var(--text-2); }
-/* Explore list inside the play panel: the main areas, each saying what you get there */
-.hs-list { list-style: none; margin: 0 -8px; padding: 0; display: grid; }
+/* Explore grid inside the play panel: the main areas as a dense two-column launcher */
+.hs-list { list-style: none; margin: 0 -4px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .hs-row {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: 12px; padding: 8px;
-  border-radius: var(--r-sm); color: var(--text-2); text-decoration: none; transition: background-color var(--t-fast) var(--ease);
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 8px;
+  border-radius: var(--r-sm); color: var(--text-2); text-decoration: none; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .hs-row:hover { background: var(--surface-2); color: var(--text); }
 .hs-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hs-row-icon { color: var(--accent); }
-.hs-row-text { display: grid; gap: 1px; min-width: 0; }
-.hs-row-name { font-size: 14px; font-weight: 500; color: var(--text); }
-.hs-row-note { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs-row-go { color: var(--text-3); transition: translate var(--t-fast) var(--ease); }
-.hs-row:hover .hs-row-go { translate: 2px 0; color: var(--text-2); }
+.hs-row-name { font-size: 13.5px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tile { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; padding: 14px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); min-width: 0; }
 .tile-title { font-size: 14px; font-weight: 600; color: var(--text-2); }

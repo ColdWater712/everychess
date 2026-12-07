@@ -190,7 +190,7 @@ export function Dashboard() {
         </header>
 
         <div className="home-top">
-          <HomeStart t={t} ratings={ratings} puzzleRating={user?.puzzle_rating ?? null} />
+          <HomeStart t={t} ratings={ratings} />
 
           <div className="home-tiles">
             <Tile
