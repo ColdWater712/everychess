@@ -12,7 +12,7 @@ Direction: the category standard for chess analysis (Lichess and Chess.com are t
 
 ## Type
 
-- UI: Figtree. Figures, scores, ratings and move numbers: JetBrains Mono with tabular figures.
+- UI: Inter. Figures, scores, ratings and move numbers: JetBrains Mono with tabular figures.
 - Sizes 11 to 22px; weights 400, 500, 600. Sentence case everywhere.
 
 ## Signature

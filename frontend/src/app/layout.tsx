@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PREFS_BOOT } from "@/lib/prefsBoot";
 
-const uiFont = Figtree({ variable: "--font-sans", subsets: ["latin"] });
+const uiFont = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const numFont = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://everychess.site";
